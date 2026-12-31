@@ -38,10 +38,10 @@ alias tmux="tmux -L cc-term -f $CC_HOME/config/tmux.conf"
 # ----------------------------------------------------------
 # Tool aliases (only active in ttyx)
 # ----------------------------------------------------------
-alias cat="bat --paging=never"
-alias top="btop"
-alias df="duf"
-alias ls="ls --color"
+command -v bat >/dev/null 2>&1 && alias cat="bat --paging=never"
+command -v btop >/dev/null 2>&1 && alias top="btop"
+command -v duf >/dev/null 2>&1 && alias df="duf"
+alias ls="ls -G"
 
 # ----------------------------------------------------------
 # Prompt
@@ -95,8 +95,8 @@ pull() {
 
 alias gd="git diff"
 alias gs="git status"
-alias gl="tig"
-alias lg="lazygit"
+command -v tig >/dev/null 2>&1 && alias gl="tig"
+command -v lazygit >/dev/null 2>&1 && alias lg="lazygit"
 alias ll="ls -alFh"
 
 # ----------------------------------------------------------
@@ -132,8 +132,6 @@ if [[ -z "$CC_TERM_PROFILE_LOADED" ]]; then
     echo -e "\033[0;36m  ║  Editor: Vim  |  Multiplexer: Tmux   ║\033[0m"
     echo -e "\033[0;36m  ╚═══════════════════════════════════════╝\033[0m"
     echo ""
-    echo -e "  \033[0;33mbat\033[0m (cat)  \033[0;33mbtop\033[0m (top)  \033[0;33mduf\033[0m (df)  \033[0;33mtig\033[0m (git log)  \033[0;33mlazygit\033[0m (git)"
-    echo -e "  \033[0;33mimgcat\033[0m <file>  — view images in terminal"
     echo -e "  \033[0;33mttyx\033[0m -new main  \033[0;33mttyx\033[0m main -r  \033[0;33mttyx\033[0m plan"
     echo ""
 fi

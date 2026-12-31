@@ -147,6 +147,7 @@ html:lang(zh) .content p,html:lang(zh) .content li{line-height:1.9;font-size:15p
     <a href="#plans" data-zh="套餐与账单">Plans &amp; billing</a>
     <a href="#tokens" data-zh="Token 用量">Token usage</a>
     <a href="#remote" data-zh="远程访问">Remote Access</a>
+    <a href="#privacy" data-zh="隐私与统计">Privacy and metrics</a>
     <a href="#keyboard" data-zh="快捷键">Keyboard Shortcuts</a>
     <a href="#windows" data-zh="窗口与窗格">Windows & Panes</a>
     <div class="group" data-zh="服务端">Server</div>
@@ -177,9 +178,9 @@ cd ttyx
 
     <h3>What gets installed</h3>
     <ul>
-      <li>Homebrew packages: <code>bash</code>, <code>tmux</code>, <code>ttyd</code>, <code>vim</code>, <code>bat</code>, <code>btop</code>, <code>duf</code>, <code>tig</code>, <code>lazygit</code>, <code>qrencode</code>, <code>python</code> (existing Homebrew Python 3.9+ is reused)</li>
+      <li>Core setup checks Bash, tmux, ttyd, qrencode and Homebrew Python 3.9+. Installed tools are reused.</li>
       <li>Uses an installed terminal. macOS Terminal is included with your Mac.</li>
-      <li>Tmux Plugin Manager (TPM) with tmux-resurrect and tmux-continuum</li>
+      <li>Optional <code>--extras</code> adds Vim, bat, btop, duf, tig, lazygit, iTerm2 imgcat and tmux plugins (TPM, resurrect and continuum). Existing extras stay installed.</li>
       <li>Files live in <code>~/.ttyx</code>. Setup adds a guarded completion loader to your Bash and Zsh startup files.</li>
     </ul>
 
@@ -291,7 +292,12 @@ ttyx work -r -- codex
 
 # Enable remote access without opening another tab
 ttyx work -r</code></pre>
-    <p>Open the printed link from your other device. Keep the Mac awake and connected. Anyone with the link can control the terminal unless you set credentials. Treat the link as a secret.</p>
+    <p>Scan the QR code in your terminal or open the printed URL. Keep the Mac awake and online. Anyone with an unprotected writable link can run commands. Keep links and QR codes private.</p>
+    <h3>Scan and watch</h3>
+    <pre><code>ttyx work -r --read-only     # Watch from your phone
+ttyx work -r --writable      # Replace the link to allow input
+ttyx work -r -q              # Suppress the QR code</code></pre>
+    <p>The QR code opens one session. Bulk access to multiple sessions displays the aggregate QR instead. The phone toolbar sends Esc, Tab, Ctrl+C, arrows and Enter. Send submits a single line followed by Enter. Read-only mode blocks input on the Mac, including direct terminal connections. It still reveals terminal output. Use a separate local tab to create links. Set <code>-u USER -p -</code> to protect either mode. Repeat both the mode and credentials to change a protected link, or use <code>ttyx -f work</code> to rotate it unchanged.</p>
     <h3>Enable remote for the current session</h3>
     <p>Inside a ttyx tmux window, run:</p>
     <pre><code>ttyx -r</code></pre>
@@ -426,6 +432,14 @@ TTYX_ITERM_PROFILE="Default" TTYX_THEME=dark ttyx work -r</code></pre>
 ├── tmux/plugins/          # TPM plugins
 └── venv/                  # Isolated Python venv</code></pre>
 
+    <h2 id="privacy">Privacy and metrics</h2>
+    <p>Remote connections use TLS to the relay. The hosted relay terminates TLS and forwards terminal traffic. For sensitive work, use a trusted self-hosted relay. Anyone with the aggregate link can discover all current session links. Share individual links only.</p>
+    <p>The homepage counts page loads, demo plays and successful copies of the install command by day and a short list of campaign sources. No tracking ID is used. Toggle Site counts in the footer to opt out. Do Not Track and Global Privacy Control disable these counts. The installer sends no completion event unless you pass <code>--share-install</code>.</p>
+    <p>The hosted relay counts registrations and successful browser terminal connections (including a mobile flag) per UTC day. It uses a keyed pseudonym per installation to estimate repeat use for up to 90 days. Multiple tabs count once. These counts measure installations, not individuals. Analytics exclude IPs, commands, terminal output, URLs, session names and account details. Separate security controls enforce attempt limits by address.</p>
+    <pre><code>ttyx stats          # Check the preference on this Mac
+ttyx stats off      # Stop relay counts and erase associated activity
+ttyx stats on       # Resume future counts</code></pre>
+    <p>Opt out before first remote use or at any time. The relay retains an exclusion tag to honor your choice. Local sessions and token reports work offline. Self-hosted relays have no hosted usage reporting.</p>
     <h2 id="uninstall">Uninstall</h2>
     <p>Remove lines marked <code># ttyx tab completion</code> from your shell startup files if you no longer want the loaders. They are inactive when the completion file is absent.</p>
     <p>Cancel any subscription with <code>ttyx billing</code> before uninstalling. Deleting local files does not cancel Stripe payments.</p>
@@ -468,9 +482,9 @@ cd ttyx
     <pre><code>curl -fsSL https://ttyd.ink/install | bash -s -- --verbose</code></pre>
     <h3>安装内容</h3>
     <ul>
-      <li>Homebrew 依赖包括 bash、tmux、ttyd、vim、bat、btop、duf、tig、lazygit、qrencode 和 Python。已有 Homebrew Python 3.9 或更新版本时会优先复用。</li>
+      <li>默认检查 Bash、tmux、ttyd、qrencode 和 Homebrew Python 3.9+，已有的工具会复用。</li>
       <li>使用已安装的终端，包括 macOS 自带的「终端」。</li>
-      <li>安装 tmux 插件管理器 TPM、tmux-resurrect 和 tmux-continuum。</li>
+      <li>加 <code>--extras</code> 可选装 Vim、bat、btop、duf、tig、lazygit、iTerm2 的 imgcat 和 tmux 插件。升级会保留已安装的工具。</li>
       <li>文件保存在 <code>~/.ttyx</code>。Bash 和 Zsh 会自动加载命令补全。原来的 <code>cc-term</code> 命令仍然可用。</li>
     </ul>
 
@@ -553,7 +567,12 @@ ttyx token --days 30 --json   # 导出精确数据</code></pre>
     <p>从手机、平板或其他电脑查看 AI Agent 的实时输出，在需要确认时直接输入回复。</p>
     <pre><code>ttyx work -r -- codex    # 在新会话中启动 Agent 并开启远程访问
 ttyx work -r             # 给已有会话开启远程访问</code></pre>
-    <div class="warn">主机需要保持唤醒和联网。未设置密码时，拿到链接的人可以在你的终端中执行命令。请勿公开会话链接或聚合链接。</div>
+    <div class="warn">主机需要保持唤醒和联网。用手机扫码或打开完整链接。未保护的可写链接允许执行命令。请勿公开会话链接、二维码或聚合链接。</div>
+    <h3>扫码和只读模式</h3>
+    <pre><code>ttyx work -r --read-only     # 只允许观看
+ttyx work -r --writable      # 换新链接并允许输入
+ttyx work -r -q              # 只显示地址，不显示二维码</code></pre>
+    <p>单个二维码直达会话，批量开启多个会话时显示聚合二维码。手机工具栏支持 Esc、Tab、Ctrl+C、方向键和回车。「发送」会提交一行并回车。只读模式在 Mac 端禁止输入，仍能看见输出。请用独立的本地标签页生成链接。两种模式都可加 <code>-u USER -p -</code> 设置门禁。更改受保护会话的模式时请再次指定模式和凭据。仅更换链接可用 <code>ttyx -f work</code> 保留设置。</p>
     <h3>查看当前会话的链接</h3>
     <p>在 ttyx 的 tmux 会话内运行 <code>ttyx -r</code> 可开启远程访问，同时显示会话和聚合页面的完整地址。再次运行会显示已有地址。</p>
     <h3>在 tmux 外开启</h3>
@@ -625,6 +644,14 @@ ttyx -h / -hh               # 简明帮助或详细帮助</code></pre>
 ├── state/        # 会话快照
 ├── tmux/plugins/ # tmux 插件
 └── venv/         # Python 虚拟环境</code></pre>
+    <h2 id="privacy">隐私与统计</h2>
+    <p>远程访问使用 TLS 连接中继。托管中继会终止 TLS 并转发终端数据。处理敏感信息时，建议使用可信的自部署中继。聚合链接能发现所有当前会话地址，对外请只分享单个会话链接。</p>
+    <p>官网按天和预设的渠道统计页面载入、演示播放、成功复制安装命令的次数，不使用跟踪 ID。页脚可以关闭网站统计，也尊重浏览器的 Do Not Track 和 Global Privacy Control。安装器默认不上报，只有传入 <code>--share-install</code> 才会上报一次安装完成事件。</p>
+    <p>托管中继按 UTC 日期统计远程注册与实际连通终端的浏览器连接，区分移动端。通过加密密钥生成的安装标识统计复用情况，最多保留 90 天。同一安装多次打开只计一份，安装量不等于人数。统计不含 IP、命令、终端内容、链接、会话名或账号信息。按来源地址限流属于独立的安全机制。</p>
+    <pre><code>ttyx stats          # 查看这台 Mac 的设置
+ttyx stats off      # 停止中继统计并删除相关活动
+ttyx stats on       # 恢复之后的统计</code></pre>
+    <p>首次远程连接前或之后都可以关闭。中继保留排除标记以持续遵守选择。本地会话和 Token 报告离线可用，自部署中继不会上报使用统计。</p>
     <h2 id="uninstall">卸载</h2>
     <p>如需取消订阅，请在卸载前执行 <code>ttyx billing</code>。删除本地文件不会取消 Stripe 订阅。先备份需要的会话、配置和登录凭证。可从 Shell 启动文件删除带 <code># ttyx tab completion</code> 标记的行。</p>
     <pre><code>ttyx -server -stop

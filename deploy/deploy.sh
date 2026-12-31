@@ -22,8 +22,8 @@ source venv/bin/activate
 echo "==> Copying proxy server files..."
 # Assume files are uploaded to /tmp/cc-term-deploy/
 mkdir -p bin config/ttyd
-cp /tmp/cc-term-deploy/config/ttyd/{gate,index}.html config/ttyd/
-cp /tmp/cc-term-deploy/bin/{cc-proxy-server.py,ttyx_billing.py,ttyx_auth.py,ttyx_access.py} bin/
+cp /tmp/cc-term-deploy/config/ttyd/{gate,index,viewer}.html config/ttyd/
+cp /tmp/cc-term-deploy/bin/{cc-proxy-server.py,ttyx_billing.py,ttyx_auth.py,ttyx_access.py,ttyx_metrics.py} bin/
 chmod +x bin/cc-proxy-server.py
 
 echo "==> Creating systemd service..."

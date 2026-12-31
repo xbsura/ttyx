@@ -20,6 +20,7 @@ import json
 import os
 import secrets
 import signal
+import sqlite3
 import struct
 import subprocess
 import sys
@@ -29,6 +30,7 @@ from urllib.parse import parse_qs, urlparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ttyx_billing import Billing, BillingError, FREE, OFFER
 from ttyx_auth import Accounts
+from ttyx_metrics import Metrics
 from ttyx_access import Access, GRANT_TTL, source_ip
 
 WS_MAGIC = b"258EAFA5-E914-47DA-95CA-5AB9141CE108"
@@ -253,8 +255,10 @@ class ProxyServer:
         self._load_agg_keys()
         self.access = Access(data_dir)
         self.gate_html = self._load_html(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../config/ttyd/gate.html"))
+        self.viewer_html = self._load_html(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../config/ttyd/viewer.html"))
         self.billing = Billing(data_dir)
         self.hosted = os.getenv("TTYX_HOSTED") == "1"
+        self.metrics = Metrics(self.access) if self.hosted else None
         self.accounts = Accounts(self.billing) if self.hosted or self.billing.enabled else None
         self.login_html = self._load_html(os.path.join(homepage_dir, "login.html")) if homepage_dir else ""
 
@@ -364,7 +368,7 @@ echo ""
         for token, info in ttyd_sessions.items():
             if filter_agg_key and info.get("agg_key") != filter_agg_key:
                 continue
-            item = {k:info[k] for k in ("kind", "name", "label", "windows", "attached", "protected", "created_at")}
+            item = {k:info[k] for k in ("kind", "name", "label", "windows", "attached", "protected", "read_only", "created_at")}
             item["proxy_path"] = item["web_url"] = "/" + info["path"] + "/"
             items.append(item)
         items.sort(key=lambda item: item.get("name", item.get("label", "")))
@@ -375,7 +379,7 @@ echo ""
             return False
         return (
             any(info.get("name") == session_name for info in tmate_sessions.values())
-            or any(info.get("name") == session_name and not info.get("protected") for info in ttyd_sessions.values())
+            or any(info.get("name") == session_name and not info.get("protected") and not info.get("read_only") for info in ttyd_sessions.values())
         )
 
     async def _reply(self, writer, status, body, content="text/plain; charset=utf-8", headers=None):
@@ -397,7 +401,11 @@ echo ""
             owner = self._owner(data)
             rows = {i["name"]: i for i in ttyd_sessions.values() if i["agg_key"] == owner}
             action = data.get("action")
-            if action == "user":
+            if action == "stats":
+                if self.metrics is None or type(data.get("enabled")) is not bool:
+                    raise BillingError(400, "Hosted statistics unavailable.")
+                self.metrics.preference(owner, data["enabled"])
+            elif action == "user":
                 self.access.refresh(owner, [], user=True)
             elif action == "refresh":
                 names = data.get("names")
@@ -407,7 +415,7 @@ echo ""
             elif action != "list":
                 raise BillingError(400, "Unknown link operation.")
             result = {"user_key":self.access.directory(owner),
-                      "sessions":[{"name":n,"path":"/"+info["path"]+"/","protected":info["protected"]}
+                      "sessions":[{"name":n,"path":"/"+info["path"]+"/","protected":info["protected"],"read_only":info["read_only"]}
                                   for n,info in sorted(rows.items())]}
             status = "200 OK"
         except BillingError as exc:
@@ -476,9 +484,19 @@ echo ""
             return await self._missing(writer, ip)
         if info["protected"] and await self._gate(writer, method, suffix, headers, body, ip, info, secure):
             return
+        # Both the mobile shell and its nested terminal pass through the same gate.
+        mobile = any(tag in headers.get("user-agent","").lower() for tag in ("mobile", "android", "iphone", "ipad"))
+        framed = raw_path.partition("?")[2] == "_ttyx_terminal=1"
+        if not suffix and method == "GET" and not headers.get("upgrade") and not framed and (mobile or info["read_only"]):
+            nonce = secrets.token_urlsafe(24)
+            page = self.viewer_html.replace("__NONCE__", nonce).replace("__READ_ONLY__", json.dumps(info["read_only"]))
+            policy = {"Content-Security-Policy":"default-src 'none'; frame-ancestors 'self'; frame-src 'self'; "
+                      f"base-uri 'none'; form-action 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'",
+                      "Referrer-Policy":"no-referrer", "X-Frame-Options":"SAMEORIGIN"}
+            return await self._reply(writer, "200 OK", page, "text/html; charset=utf-8", policy)
         # ttyd retains its original base path across public URL rotations.
         backend_path = f"/{info['agg_key']}/{token}/" + suffix
-        if "?" in raw_path:
+        if "?" in raw_path and not framed:
             backend_path += "?" + raw_path.split("?", 1)[1]
         websocket = headers.get("upgrade","").lower() == "websocket"
         if websocket and headers.get("origin") and headers["origin"] != ("https://" if secure else "http://") + headers.get("host",""):
@@ -494,7 +512,8 @@ echo ""
                     backend[1].close()
                     return
                 if websocket:
-                    await self._proxy_websocket_tunnel(reader, writer, backend_path, headers, *backend)
+                    await self._proxy_websocket_tunnel(reader, writer, backend_path, headers, *backend,
+                                                       owner=info["agg_key"], mobile=mobile)
                 else:
                     await self._proxy_http_tunnel(writer, method, backend_path, headers, body, *backend)
             elif websocket:
@@ -547,7 +566,7 @@ echo ""
         body_data = b""
         try:
             content_length = int(headers.get("content-length", "0"))
-            if (content_length < 0 or (path.startswith("/api/billing/") and content_length > 1048576)
+            if (content_length < 0 or (path == "/api/events" and content_length > 128) or (path.startswith("/api/billing/") and content_length > 1048576)
                     or ((path.startswith("/api/auth/") or path in ("/api/links","/api/register") or path.endswith("/_ttyx/unlock")) and content_length > 65536)):
                 raise ValueError
         except ValueError:
@@ -563,6 +582,16 @@ echo ""
                     body_data += await reader.readexactly(remaining)
                 except Exception:
                     pass
+
+        if path == "/api/events" and method == "POST" and self.metrics:
+            if (headers.get("dnt") != "1" and headers.get("sec-gpc") != "1"
+                    and headers.get("sec-fetch-site", "same-origin") == "same-origin"
+                    and headers.get("content-type", "").split(";")[0].strip() == "application/json"):
+                try:
+                    self.metrics.event(json.loads(body_data))
+                except (ValueError, sqlite3.Error):
+                    pass
+            return await self._reply(writer, "204 No Content", "")
 
         if path == "/login" and method == "GET" and self.accounts and self.login_html:
             nonce = secrets.token_urlsafe(24)
@@ -929,7 +958,7 @@ echo ""
             username, password = data.get("username",""), data.get("password","")
             if gate is None and (username or password):
                 gate = self.access.make_gate(username, password)
-            item = dict(port=port)
+            item = dict(port=port, read_only=data.get("read_only") is True)
 
         # No awaits between counting and reserving. Same-name remaps replace
         # only the requesting owner's registration and never take another slot.
@@ -953,6 +982,8 @@ echo ""
                     attached=data.get("attached", "0"))
         table = tmate_sessions if kind == "tmate" else ttyd_sessions
         table[token] = item
+        if self.metrics and not data.get("resume"):
+            self.metrics.record(owner, "registered")
         public = f"/{owner}/{token}" if kind == "tmate" else "/" + item["path"] + "/"
         return {"token":token, "path":public, "user_key":self.access.directory(owner),
                 "protected":bool(item.get("protected")), "link_version":2}
@@ -1119,7 +1150,7 @@ echo ""
 
     async def _proxy_websocket_tunnel(self, client_reader, client_writer,
                                        raw_path, client_headers,
-                                       backend_reader, backend_writer):
+                                       backend_reader, backend_writer, *, owner, mobile):
         """WebSocket proxy using a tunnel data channel as the backend."""
         log = lambda msg: print(f"[ws-tunnel] {msg}", file=sys.stderr, flush=True)
 
@@ -1162,7 +1193,7 @@ echo ""
             backend_writer.close()
             return
 
-        if b"101" not in resp_buf:
+        if resp_buf.partition(b"\r\n")[0].split()[1:2] != [b"101"]:
             log(f"tunnel backend rejected WS: {resp_buf[:200]!r}")
             client_writer.write(self.http_response("502 Bad Gateway", "text/plain", "Tunnel backend rejected WebSocket"))
             await client_writer.drain()
@@ -1179,6 +1210,12 @@ echo ""
         if resp_extra:
             client_writer.write(resp_extra)
         await client_writer.drain()
+
+        # Only an accepted terminal socket counts, never a landing page or password prompt.
+        if self.metrics and client_headers.get("dnt") != "1" and client_headers.get("sec-gpc") != "1":
+            self.metrics.record(owner, "connected")
+            if mobile:
+                self.metrics.record(owner, "phone")
 
         # Raw byte relay
         async def pipe(tag, r, w):

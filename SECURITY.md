@@ -20,6 +20,12 @@ Use `ttyx work -r -u alex -p -` to enter a password without echoing it. A litera
 
 The relay presents a same-origin HTML form. It verifies the username and password using a randomly salted PBKDF2-HMAC-SHA256 digest with 600,000 iterations. The relay retains the verifier and a keyed tag for grouping attempts. It does not persist the submitted password. Successful logins receive an eight-hour, path-scoped HttpOnly cookie with SameSite=Strict and Secure over HTTPS. The grant is tied to the viewer IP and session link and is checked before forwarding HTTP or WebSocket traffic. A relay restart clears browser grants.
 
+## Viewing without input
+
+With `ttyx work -r --read-only`, ttyd runs without writable mode and the attached tmux client is read-only. The browser hides input controls. Output and scrollback can still contain secrets. Display links from a separate local terminal and never share the aggregate address. Changing modes rotates the session link. Hosted TLS terminates at the relay.
+
+The hosted relay keeps up to 90 days of daily pseudonymous registration and successful connection events for retention estimates. Run `ttyx stats off` to remove this installation’s events and retain an exclusion tag. Self-hosted deployments do not send events to ttyd.ink. See [privacy settings](https://ttyd.ink/docs#privacy).
+
 ## Attempt limits
 
 The relay counts requests in a rolling 24-hour window. After 100 requests for nonexistent viewer links from an IP, even valid session and directory links return the same 404. Each IP can submit credentials ten times per configured password, including successful checks. Reusing a password across sessions shares that budget. Changing the username or refreshing a link does not reset it. Reloading with a valid grant requires no password check.

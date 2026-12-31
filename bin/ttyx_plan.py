@@ -60,6 +60,8 @@ def credentials(create=False, refresh=False):
         if not create:
             return None
         pair = relay("/api/agg/new")
+        if host == "ttyd.ink:443" and (RUN/"no-stats").exists():
+            relay("/api/links", dict(pair, action="stats", enabled=False))
         records[host] = {k:pair[k] for k in ("agg_key","agg_secret")}
         with tempfile.NamedTemporaryFile(mode="w", dir=RUN, delete=False) as f:
             json.dump(records, f)
@@ -270,7 +272,24 @@ def stop_mapping(path):
 
 
 def main(action, *args):
-    if action == "credentials":
+    if action == "stats":
+        if args not in ((), ("on",), ("off",)):
+            raise RuntimeError("Usage: ttyx stats [on|off]")
+        path = RUN / "no-stats"
+        if args:
+            if (os.getenv("CC_PROXY_HOST") or "ttyd.ink") != "ttyd.ink" or (os.getenv("CC_PROXY_PORT") or "443") != "443":
+                raise RuntimeError("Self-hosted relays do not use hosted statistics.")
+            enabled = args[0] == "on"
+            pair = credentials()
+            if pair:
+                relay("/api/links", dict(pair, action="stats", enabled=enabled))
+            if enabled:
+                path.unlink(missing_ok=True)
+            else:
+                path.touch(mode=0o600)
+        print("Hosted relay usage counts · " + ("off" if path.exists() else "on"))
+        print("No commands or terminal content in statistics. See https://ttyd.ink/docs#privacy")
+    elif action == "credentials":
         pair = credentials(True, os.getenv("CC_REFRESH_CREDENTIALS") == "1")
         print(pair["agg_key"]+"|"+pair["agg_secret"])
     elif action == "stop":

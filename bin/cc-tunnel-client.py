@@ -183,6 +183,7 @@ class TunnelClient:
             "kind": "tunnel",
             "link_version": 2,
             "resume": True,
+            "read_only": os.getenv("CC_TUNNEL_MODE") == "read-only",
             "token": self.token,
             "agg_key": self.agg_key,
             "agg_secret": self.agg_secret,

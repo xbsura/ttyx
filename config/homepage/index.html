@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="ttyx · Your AI agents, in your pocket">
+<meta property="og:description" content="Scan a QR code to watch or control the terminal running on your Mac. Open source. No phone app needed.">
+<meta property="og:image" content="https://ttyd.ink/demo/ttyx-en.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#090914">
 <title>ttyx — Terminal Session Manager for AI Agents</title>
 <meta name="description" content="Check on your AI agents from anywhere. Read live terminal output, answer prompts and pick up the same session from your phone.">
@@ -118,6 +123,21 @@ html:lang(zh) .plans p{min-height:3.3em}
   footer{flex-wrap:wrap;gap:12px}
 }
 @media(max-width:405px){.links a[href="#pricing"]{display:none}footer{font-size:12px}}
+.demo-row{margin-top:25px;display:flex;align-items:center;gap:18px;color:var(--muted);font:13px var(--mono);flex-wrap:wrap}
+.play{display:flex;align-items:center;gap:11px;background:var(--mint);color:#061c1f;font:700 16px Space,system-ui,sans-serif;padding:15px 21px;border-radius:6px}
+.play:hover{background:#9fffdf;color:#041820;box-shadow:0 0 25px #63ffcf33}
+.intro .action{margin-top:17px}
+.clip{position:relative;width:100%;border:1px solid #39354d;border-radius:10px;overflow:hidden;margin:22px auto 15px;padding:0;display:block}
+.clip img{display:block;width:100%;height:auto}
+.clip span{display:grid;place-items:center;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;color:#081118;background:var(--mint);width:50px;height:50px;box-shadow:0 0 30px #63ffcf45}
+.setup{color:var(--mint);font-weight:600}
+dialog{background:#10111e;color:white;border:1px solid #49485d;width:min(1040px,96%);padding:0;border-radius:14px;box-shadow:0 30px 100px #0009}
+dialog::backdrop{background:#03030bed;backdrop-filter:blur(10px)}
+video{display:block;width:100%;max-height:calc(90dvh - 110px);background:#060914}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:10px 18px;font:13px var(--mono);min-height:48px;gap:10px}.bar a{color:var(--mint)}
+#dismiss{font:25px/1 system-ui;width:38px;height:38px;border-radius:50%;background:#ffffff12}
+#counts{font-size:inherit;color:inherit}footer{flex-wrap:wrap}
+@media(max-width:760px){.demo-row{font-size:11px;gap:11px}.play{font-size:14px;padding:14px 13px}.intro{padding-top:32px}.bar{font-size:11px;padding:7px 13px}.intro .action{margin-top:13px}html:lang(en) h1{font-size:clamp(36px,12.2vw,82px)}}
 </style>
 </head>
 <body>
@@ -129,11 +149,12 @@ html:lang(zh) .plans p{min-height:3.3em}
 <div class="hero">
 <canvas id="city" aria-hidden="true"></canvas>
 <div class="wrap intro">
-<div class="eyebrow" data-zh="随时随地，掌握进度">Check in from anywhere</div>
-<h1><span class="en-only">Terminal <br>Session Manager <br>for <em>AI Agents</em></span><span class="zh-only"><em>AI Agent</em> 的<br>终端会话管理器</span></h1>
-<p data-zh="离开电脑，也能用手机查看 AI Agent 正在做什么。实时看输出、回复提问，需要时直接接手同一个终端。">See what your AI agents are doing, wherever you are. Read live output, answer prompts and take over the same terminal from your phone.</p>
+<div class="eyebrow" data-zh="AI Agent 终端会话管理器">Terminal session manager for AI agents</div>
+<h1><span class="en-only">Your <em>AI agents,</em><br>in your pocket.</span><span class="zh-only">把 <em>AI Agent</em><br>装进口袋</span></h1>
+<p data-zh="Codex 或 Claude Code 在等你确认？用手机扫码，在浏览器里查看输出、回复提示，接着用 Mac 上的同一个终端。">Codex or Claude Code waiting for input? Scan a QR code to see live output and reply from your phone. The same terminal keeps running on your Mac.</p>
+<div class="demo-row"><button class="play" data-watch><svg aria-hidden="true" width="15" height="16" viewBox="0 0 15 16"><path d="M2 1L14 8 2 15Z" fill="currentColor"/></svg><span data-zh="看 16 秒演示">Watch the 16s demo</span></button><span data-zh="无需 App · 无需账号">No app · No account</span></div>
 <div class="action"><div class="copy"><code>curl -fsSL https://ttyd.ink/install | bash</code><button aria-label="Copy install command" data-zh-label="复制安装命令"></button></div></div>
-<div class="micro"><span data-zh="客户端仅支持 macOS">Host app requires macOS</span> &nbsp; / &nbsp; <a href="/docs#install" data-zh="安装指南 ↗">Installation guide ↗</a></div>
+<div class="micro"><span data-zh="仅支持 macOS 主机">Host app requires macOS</span> &nbsp; / &nbsp; <a href="/docs#install" data-zh="安装指南 ↗">Installation guide ↗</a></div>
 </div></div>
 <div class="rail"><div class="wrap strip">
 <a class="tag" href="/docs#terminals" data-zh="支持的终端 ↗">Terminals ↗</a>
@@ -146,7 +167,8 @@ html:lang(zh) .plans p{min-height:3.3em}
 </div></div>
 <section class="wrap row" id="remote"><div><div class="cap" data-zh="01　远程访问">01 &nbsp; Remote access</div><h2><span class="en-only">One session.<br>Two screens.</span><span class="zh-only">同一个会话，<br>两块屏幕。</span></h2>
 <p data-zh="在 tmux 会话中启动 Agent 并开启远程访问。用浏览器打开专属链接，就能检查改动、继续下达指令。Agent 始终在主机上运行。">Start an agent in a tmux session and enable remote access. Open the private link from any browser to review changes or give the next instruction. Your agent keeps running on the host.</p>
-<a href="/docs#remote" class="primary"><span data-zh="设置远程访问">Remote setup</span> <span>↗</span></a></div>
+<button class="clip" data-watch aria-label="Play the terminal demo" data-zh-label="播放终端演示"><img id="poster" width="1440" height="810" loading="lazy" alt=""><span aria-hidden="true">▶</span></button>
+<a href="/docs#remote" class="setup"><span data-zh="设置远程访问">Remote setup</span> <span>↗</span></a></div>
 <div class="panel"><label class="tag" for="terminal" data-zh="终端应用">Terminal app</label>
 <select id="terminal">
 <option value="" data-zh="自动检测">Auto-detect</option>
@@ -158,10 +180,11 @@ html:lang(zh) .plans p{min-height:3.3em}
 <option value="alacritty">Alacritty</option>
 </select><div class="tag" data-zh="选择命令">Choose a command</div><div class="options" id="tools"></div>
 <label><input type="checkbox" id="map" checked> <span data-zh="开启远程访问">Enable remote access</span></label>
+<label><input type="checkbox" id="readonly"> <span data-zh="只读模式">Read only</span></label>
 <div class="copy"><code id="cmd">ttyx work -r -- codex</code><button aria-label="Copy session command" data-zh-label="复制会话命令"></button></div>
 <p id="hint"></p><div class="tag" data-zh="已有 ttyx 会话？">Already running in ttyx?</div>
 <div class="copy"><code>ttyx work -r</code><button aria-label="Copy remote access command" data-zh-label="复制远程访问命令"></button></div>
-<p data-zh="请妥善保管链接。获得访问权限的人可以在你的终端里输入命令。">Keep the link secret. Anyone with access can type in your terminal.</p></div></section>
+<p data-zh="请保管好链接。可写链接允许执行命令，只读模式可禁用远程输入。">Keep links private. Writable links allow terminal input. Choose read only to block it.</p></div></section>
 <section class="wrap row" id="usage"><div class="panel"><div class="tag" data-zh="用量示例　/　近 7 天">Sample usage &nbsp; / &nbsp; 7 days</div>
 <div class="chart" aria-label="Illustrative token usage over seven days" data-zh-label="近七天 Token 用量示例"><i style="height:35%"></i><i style="height:65%"></i><i style="height:55%"></i><i style="height:81%"></i><i style="height:48%"></i><i style="height:93%"></i><i style="height:64%"></i></div>
 <div class="legend"><span style="--c:#59ffce" data-zh="新输入">Fresh input</span><span style="--c:#a877ff" data-zh="缓存">Cache</span><span style="--c:#ff64b9" data-zh="输出">Output</span></div></div>
@@ -187,7 +210,10 @@ html:lang(zh) .plans p{min-height:3.3em}
 <div class="micro"><span class="en-only">Manage or cancel with <b>ttyx billing</b></span><span class="zh-only">管理或取消订阅，请运行 <b>ttyx billing</b></span> &nbsp; / &nbsp; <a href="/docs#plans" data-zh="额度计算方式 ↗">How sessions are counted ↗</a></div>
 </section>
 </main>
-<footer class="wrap"><a class="brand" href="/">ttyx</a><a href="/docs" data-zh="文档">Docs</a><a href="https://github.com/xbsura/ttyx/blob/main/LICENSE" data-zh="MIT 许可证">MIT License</a><a href="https://github.com/xbsura/ttyx">GitHub ↗</a></footer>
+<dialog id="movie" aria-label="ttyx demo"><div class="bar"><span data-zh="实机示例 · 终端任务">Live capture · Sample terminal task</span><button id="dismiss" aria-label="Close" data-zh-label="关闭">×</button></div>
+<video id="player" muted playsinline controls preload="none"></video>
+<div class="bar"><a id="download" download data-zh="下载演示">Download MP4</a><a href="/docs#remote" data-zh="扫码连接指南 ↗">Connection guide ↗</a></div></dialog>
+<footer class="wrap"><a href="/docs#privacy" data-zh="隐私">Privacy</a><button id="counts"></button><a class="brand" href="/">ttyx</a><a href="/docs" data-zh="文档">Docs</a><a href="https://github.com/xbsura/ttyx/blob/main/LICENSE" data-zh="MIT 许可证">MIT License</a><a href="https://github.com/xbsura/ttyx">GitHub ↗</a></footer>
 <div id="toast" role="status"></div>
 <script>
 if(zh){
@@ -213,6 +239,35 @@ if(zh){
   document.querySelector('meta[name="description"]').content='随时随地查看 AI Agent 的工作进度，实时查看输出、回复提问，用手机接手同一个终端。';
 }
 const $=id=>document.getElementById(id);
+const src=new URLSearchParams(location.search).get('ref')||'direct';
+const source=['direct','github','v2ex','x','reddit','linuxdo','video','bluesky'].includes(src)?src:'other';
+const privateMode=navigator.doNotTrack==='1'||navigator.globalPrivacyControl===true;
+let counts=false;
+try{counts=!privateMode&&localStorage.getItem('ttyx.counts')!=='off'}catch{}
+function count(event){
+  if(!counts||location.hostname!=='ttyd.ink')return;
+  fetch('/api/events',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({event,source})}).catch(()=>{});
+}
+function showChoice(){
+  $('counts').textContent=counts?tr('Site counts on','网站统计已开'):tr('Site counts off','网站统计已关');
+  $('counts').setAttribute('aria-pressed',String(counts));$('counts').disabled=privateMode;
+}
+$('counts').onclick=()=>{counts=!counts;showChoice();try{localStorage.setItem('ttyx.counts',counts?'on':'off')}catch{}};
+showChoice();count('visit');
+const movie=$('movie'),player=$('player'),base='/demo/ttyx-'+(zh?'zh':'en');
+$('poster').src=base+'.jpg';
+function watch(){
+  const media=base+(matchMedia('(max-width:620px) and (orientation:portrait)').matches?'-vertical':'');
+  player.poster=media+'.jpg';player.src=$('download').href=media+'.mp4';
+  if(!movie.open)movie.showModal();
+  player.play().catch(()=>{});
+}
+document.querySelectorAll('[data-watch]').forEach(el=>el.onclick=watch);
+let played=false;player.onplaying=()=>{if(!played)count('demo');played=true};
+$('dismiss').onclick=()=>movie.close();movie.onclick=e=>{if(e.target===movie)movie.close()};
+movie.onclose=()=>{player.pause();if(location.hash==='#demo')history.replaceState(null,'',location.pathname+location.search)};
+if(location.hash==='#demo')watch();
 const checkout=new URLSearchParams(location.search).get('checkout');
 if(checkout==='return')$('checkout-note').textContent=tr('Back from Stripe. Run ttyx plan on your Mac to confirm activation.','已从 Stripe 返回。请在 Mac 上运行 ttyx plan 确认订阅是否生效。');
 if(checkout==='cancel')$('checkout-note').textContent=tr('Checkout closed. Run ttyx plan to check your current plan.','已退出结账。运行 ttyx plan 查看当前套餐。');
@@ -230,7 +285,7 @@ for(const button of document.querySelectorAll('.copy button')){
   button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>';
   button.onclick=async()=>{
     const el=button.previousElementSibling;
-    try{await navigator.clipboard.writeText(el.textContent);$('toast').textContent=tr('Copied to clipboard','已复制到剪贴板')}
+    try{await navigator.clipboard.writeText(el.textContent);if(el.closest('.intro'))count('copy');$('toast').textContent=tr('Copied to clipboard','已复制到剪贴板')}
     catch{const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);$('toast').textContent=tr('Command selected · Copy manually','已选中命令，请手动复制')}
     clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2200)
   }
@@ -240,7 +295,9 @@ let chosen='Codex';
 function update(){
   const exe=commands[chosen], remote=$('map').checked, terminal=$('terminal').value;
   const app=terminal?$('terminal').selectedOptions[0].textContent:tr('your terminal','当前终端');
-  $('cmd').textContent='ttyx '+(terminal?'--terminal '+terminal+' ':'')+'work'+(remote?' -r':'')+(exe?' -- '+exe:'');
+  $('readonly').disabled=!remote;
+  const mode=remote&&$('readonly').checked?' --read-only':'';
+  $('cmd').textContent='ttyx '+(terminal?'--terminal '+terminal+' ':'')+'work'+(remote?' -r':'')+mode+(exe?' -- '+exe:'');
   const requirement=exe?tr('Requires '+exe+' on your PATH. ','请先安装 '+exe+' 并将其加入 PATH。'):'';
   const tip=exe==='t3'&&remote?tr('Remote access covers the terminal only. The T3 web app runs separately.','远程访问仅覆盖终端，T3 网页应用单独运行。'):remote?tr('Open the generated link in a browser.','在浏览器打开生成的链接。'):tr('Runs locally in '+app+'.','在本机的'+app+'中运行。');
   $('hint').textContent=requirement+tip;
@@ -253,7 +310,7 @@ for(const name of Object.keys(commands)){
 }
 for(const link of document.querySelectorAll('[data-terminal]'))link.onclick=()=>{$('terminal').value=link.dataset.terminal;update()};
 $('terminal').onchange=update;
-$('map').onchange=update;update();
+$('map').onchange=update;$('readonly').onchange=update;update();
 </script>
 <script>
 // Pixel skyline. Draw in a fixed-height coordinate system for crisp, stable pixels.

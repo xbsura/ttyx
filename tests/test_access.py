@@ -61,6 +61,22 @@ class AccessTest(unittest.IsolatedAsyncioTestCase):
         data = dict(self.pair, action=action, names=names)
         return json.loads(await self.request("/api/links", data, expected))
 
+    async def test_viewer_gate_and_analytics(self):
+        self.app.metrics = self.module["Metrics"](self.app.access)
+        import ttyx_metrics
+        await self.request("/api/events", {"event":"visit", "source":"github"}, 204, headers="DNT: 1\r\n")
+        self.assertEqual(ttyx_metrics.report(self.root)["public_events"], {})
+        work = await self.register(read_only=True)
+        self.assertIn(b"const readonly=true", await self.request(work["path"]))
+        self.assertFalse(self.app._session_allowed("work"))
+        self.assertTrue((await self.links("list"))["sessions"][0]["read_only"])
+        await self.register("write")
+        mobile = await self.request((await self.links("list"))["sessions"][1]["path"],headers="User-Agent: Mobile\r\n")
+        self.assertIn(b"const readonly=false", mobile)
+        self.assertEqual(ttyx_metrics.report(self.root)["connected_90d"], 0)
+        await self.request("/api/links",dict(self.pair,action="stats",enabled=False))
+        self.assertEqual(ttyx_metrics.report(self.root)["unique_installations"]["registered"],0)
+
     async def test_gate_and_independent_refresh(self):
         creds = dict(username="demo", password="示例口令")
         work = await self.register(**creds)

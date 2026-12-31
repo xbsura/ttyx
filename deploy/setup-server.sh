@@ -13,8 +13,8 @@ mkdir -p /opt/cc-term/{bin,config/ttyd,run}
 stage=$(cd "$(dirname "$0")/.." && pwd)
 cd /opt/cc-term
 if [[ "$stage" != /opt/cc-term ]]; then
-    cp "$stage"/bin/{cc-proxy-server.py,ttyx_auth.py,ttyx_billing.py,ttyx_access.py} bin/
-    cp "$stage"/config/ttyd/{gate,index}.html config/ttyd/
+    cp "$stage"/bin/{cc-proxy-server.py,ttyx_auth.py,ttyx_billing.py,ttyx_access.py,ttyx_metrics.py} bin/
+    cp "$stage"/config/ttyd/{gate,index,viewer}.html config/ttyd/
 fi
 python3 -m venv venv
 

@@ -748,6 +748,7 @@ const tr=(en,cn)=>zh?cn:en;
             .app-shell {
                 width: 100%;
                 height: 100vh;
+                height: 100dvh;
                 border-radius: 0;
                 border: 0;
             }
@@ -796,7 +797,9 @@ const tr=(en,cn)=>zh?cn:en;
         }
 
 html:lang(en) .zh-only,html:lang(zh) .en-only{display:none!important}
-</style>
+#mobile-pane-btn[hidden]{display:none}
+        @media (max-width:959px),(pointer:coarse){.app-shell{height:var(--available,100dvh)}}
+    </style>
 </head>
 <body>
     <div class="app-shell">
@@ -892,6 +895,12 @@ if(zh){
   document.querySelectorAll('[data-zh-label]').forEach(el=>el.setAttribute('aria-label',el.dataset.zhLabel));
 }
         if(zh)document.getElementById('session-frame').title='终端会话';
+        function setViewport(){
+            const box=window.visualViewport;
+            document.documentElement.style.setProperty('--available',(box?.height||innerHeight)+'px');
+        }
+        window.visualViewport?.addEventListener('resize',setViewport);
+        setViewport();
         const STORAGE_KEYS = {
             desktopSession: 'cc-term.desktop.last-session.v2',
             mobileSession: 'cc-term.mobile.last-session.v2',
@@ -1130,7 +1139,7 @@ if(zh){
 
             elements.tabList.innerHTML = state.sessions.map((item) => {
                 const active = item.name === state.activeName ? ' active' : '';
-                const nameDisplay = item.protected ? '🔒 ' + escapeHtml(item.name) : escapeHtml(item.name);
+                const nameDisplay = (item.protected ? '🔒 ' : '') + escapeHtml(item.name) + (item.read_only ? tr(' · Read only',' · 只读') : '');
                 return `
                     <button class="tab-item${active}" type="button" data-session="${escapeHtml(item.name)}">
                         <span class="tab-glow"></span>
@@ -1188,7 +1197,7 @@ if(zh){
                 <div class="mobile-list">
                     ${state.sessions.map((item) => {
                         const isRemembered = remembered && remembered === item.name;
-                        const nameDisplay = item.protected ? '🔒 ' + escapeHtml(item.name) : escapeHtml(item.name);
+                        const nameDisplay = (item.protected ? '🔒 ' : '') + escapeHtml(item.name) + (item.read_only ? tr(' · Read only',' · 只读') : '');
                         return `
                             <button class="mobile-card" type="button" data-mobile-session="${escapeHtml(item.name)}">
                                 <strong>${nameDisplay}</strong>
@@ -1261,7 +1270,8 @@ if(zh){
             }
 
             elements.mobileHeader.classList.remove('hidden');
-            elements.mobilePaneButton.hidden = Boolean(findSession(state.mobile.selectedSession)?.protected);
+            const selected = findSession(state.mobile.selectedSession);
+            elements.mobilePaneButton.hidden = Boolean(selected?.protected || selected?.read_only || selected?.kind === "tunnel");
 
             if (state.mobile.stage === 'viewer') {
                 showMobileSheet(false);
@@ -1411,17 +1421,17 @@ if(zh){
             renderDesktopTabs();
             setEmptyState(false);
 
-            if (!item.protected) await normalizeSession(item.name);
+            if (!item.protected && !item.read_only && item.kind !== "tunnel") await normalizeSession(item.name);
             await loadFrame(item, {
                 forceReload: options.forceReload !== false,
                 loadingText: tr('Restoring tmux view...','正在恢复 tmux 视图…'),
             });
         }
 
-        async function chooseMobileSession(name) {
+        async function chooseMobileSession(name, showPanes = false) {
             state.mobile.selectedSession = name;
             const item = findSession(name);
-            if (item?.protected) {
+            if (!showPanes || item?.protected || item?.read_only || item?.kind === "tunnel") {
                 state.mobile.panes = [];
                 state.mobile.stage = 'viewer';
                 state.activeName = name;
@@ -1439,6 +1449,13 @@ if(zh){
                 state.mobile.panes = await fetchJson(`/api/panes?session=${encodeURIComponent(name)}`);
             } catch (_) {
                 state.mobile.panes = [];
+            }
+            if (!state.mobile.panes.length && item) {
+                state.mobile.stage = 'viewer';
+                state.activeName = name;
+                state.activePane = null;
+                updateViewerCopy();
+                await loadFrame(item);
             }
             hideLoading();
             renderMobileSheet();
@@ -1595,7 +1612,7 @@ if(zh){
                 return;
             }
             if (!state.mobile.panes.length || state.mobile.selectedSession !== state.activeName) {
-                chooseMobileSession(state.mobile.selectedSession);
+                chooseMobileSession(state.mobile.selectedSession, true);
                 return;
             }
             state.mobile.stage = 'panes';

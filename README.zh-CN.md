@@ -6,7 +6,7 @@
 
 ttyx 通过 tmux 在主机上保持会话运行。开启远程访问后，主机会主动连接中继，使用 ttyd 将终端画面和输入传递给浏览器。网页默认跟随浏览器语言，首页和文档也可以手动切换中英文。
 
-[![ttyx 中文官网与安装命令](assets/ttyx-homepage-zh.png)](https://ttyd.ink/?lang=zh)
+[![在手机上回复终端提示](assets/demo/ttyx-zh.jpg)](https://ttyd.ink/?lang=zh&ref=github#demo)
 
 ## 安装和使用
 
@@ -17,6 +17,10 @@ ttyx 通过 tmux 在主机上保持会话运行。开启远程访问后，主机
 ```bash
 curl -fsSL https://ttyd.ink/install | bash
 ```
+
+在单独的本地标签页执行 `ttyx work -r`，手机扫码即可连接。只需观看时用 `ttyx work -r --read-only`，Mac 会拒绝远程输入。用 `--writable` 换回可写链接，`-q` 可隐藏二维码。保持主机唤醒，妥善保管二维码和地址。
+
+默认检查 Bash、tmux、ttyd、qrencode 和 Python。将上面命令末尾的 `bash` 换为 `bash -s -- --extras` 即可选装命令行工具和 tmux 插件。只有显式添加 `--share-install` 才上报安装完成事件。用 `ttyx stats off` 可关闭托管中继使用统计。[隐私与统计](https://ttyd.ink/docs?lang=zh#privacy)
 
 也可以从源码安装。
 

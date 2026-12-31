@@ -20,10 +20,13 @@ usage() {
     tx_section '02' 'REMOTE ACCESS' "$tx_violet"
     tx_item 'ttyx -r' 'Show session links and user links' "$tx_violet"
     tx_item 'ttyx work -r' 'Enable remote access for work' "$tx_violet"
+    tx_item 'ttyx work -r --read-only' 'Watch without allowing remote input' "$tx_violet"
     tx_item 'ttyx work -r -u USER -p -' 'Enter a password privately' "$tx_violet"
     tx_item 'ttyx -f [name]' 'Refresh a link or select sessions' "$tx_violet"
     tx_item 'ttyx -f user' 'Refresh only the user link' "$tx_violet"
     if [[ "${1:-}" == full ]]; then
+        tx_item 'ttyx work -r --writable' 'Replace a read-only link with full access' "$tx_violet"
+        tx_item 'ttyx work -r -q' 'Print links without a QR code' "$tx_violet"
         tx_item 'ttyx -server -stop' 'Stop all remote access' "$tx_violet"
         tx_item 'ttyx -server' 'Start a local relay on port 9999' "$tx_violet"
         tx_item '-r -u USER -p PASS' 'Set credentials directly (visible in history)' "$tx_violet"
@@ -46,6 +49,7 @@ usage() {
     tx_item 'ttyx terminals [-i]' 'List terminals. Add -i to install missing apps'
     tx_item 'ttyx token' "Show today's token usage by agent"
     if [[ "${1:-}" == full ]]; then
+        tx_item 'ttyx stats [on|off]' 'Control hosted relay usage counts'
         tx_item 'ttyx token --days 7' 'Daily breakdown and token trend'
         tx_item 'ttyx token --days 7 --json' 'Export exact counts as JSON'
         tx_section '05' 'WORKSPACE'
@@ -95,7 +99,7 @@ case "$1" in
         [[ -x "$CC_PYTHON" ]] || CC_PYTHON=python3
         exec "$CC_PYTHON" "$tool" list "$@"
         ;;
-    plan|upgrade|billing|login|logout|whoami|devices)
+    stats|plan|upgrade|billing|login|logout|whoami|devices)
         tool="$SCRIPT_DIR/ttyx_plan.py"
         [[ -f "$tool" ]] || tool="$CC_HOME/bin/ttyx_plan.py"
         [[ -x "$CC_PYTHON" ]] || CC_PYTHON=python3

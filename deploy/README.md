@@ -64,3 +64,15 @@ Caddy stores certificates and private keys under `/data`. Live tunnels reconnect
 | Port 9999 is unreachable from the internet | This is expected. The browser and Mac connect to Caddy on port 443. |
 
 The other deployment scripts in this directory predate this Compose setup. Review their hardcoded domains and service paths before using them on a server.
+
+## Hosted usage report
+
+The supplied private Compose relay leaves metrics disabled. Only the hosted service initializes the metrics database. The operator can read aggregate results locally with the service account and this command.
+
+```sh
+python3 -B bin/ttyx_metrics.py --data-dir /var/lib/cc-term --days 7
+```
+
+Page views, demo starts, copies and opt-in install reports are separate counts. They cannot establish a person's identity or a conversion rate. Registrations and accepted browser terminal sockets are deduplicated per installation and UTC day. Phone is a subset inferred from the browser user agent. D1 and D7 are days after the first observed connection in the 90-day window and only count completed UTC days. Unexpired live entitlements are counted separately from activity. The relay has no public reporting endpoint.
+
+The hosted homepage serves the files in `assets/demo/` at `/demo/` using the static rule in `nginx.conf`. These files are excluded from the shell installer.

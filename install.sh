@@ -8,15 +8,21 @@ CC_HOME="$HOME/.ttyx"
 LEGACY_HOME="$HOME/.cc-term"
 FORCE_INSTALL=false
 verbose=false
+extras=false
+share_install=false
 enable_completion=true
 for arg in "$@"; do
     case "$arg" in
         -f|--force) FORCE_INSTALL=true ;;
         -v|--verbose) verbose=true ;;
+        --extras) extras=true ;;
+        --share-install) share_install=true ;;
         --no-completion) enable_completion=false ;;
         -h|--help)
             tx_header "SETUP"
             tx_item '--no-completion' 'Skip shell startup file changes'
+            tx_item '--share-install' 'Report one anonymous completed install'
+            tx_item '--extras' 'Add Vim, CLI utilities, imgcat and tmux plugins'
             tx_item '--verbose' 'Show dependency output'
             tx_item '--force' 'Check packages through Homebrew'
             exit 0 ;;
@@ -129,7 +135,10 @@ export PATH="$BREW_BIN:$PATH"
 complete_stage "macOS · Homebrew"
 
 stage "Dependencies"
-FORMULAE=(bash tmux ttyd vim bat btop duf tig lazygit qrencode)
+FORMULAE=(bash tmux ttyd qrencode)
+if [[ "${extras:-false}" == true ]]; then
+    FORMULAE+=(vim bat btop duf tig lazygit)
+fi
 present=0
 added=0
 for pkg in "${FORMULAE[@]}"; do
@@ -193,9 +202,9 @@ if [[ ! -x "$CC_PYTHON" ]] || ! "$CC_PYTHON" -c 'import ssl, sys; sys.exit(sys.v
 fi
 complete_stage "$migration · $("$CC_PYTHON" -V)"
 
-stage "Terminal tools"
+stage "Remote access"
 IMGCAT_PATH="$CC_HOME/bin/imgcat"
-if [[ ! -f "$IMGCAT_PATH" && ( -d /Applications/iTerm.app || -d "$HOME/Applications/iTerm.app" ) ]]; then
+if [[ "$extras" == true && ! -f "$IMGCAT_PATH" && ( -d /Applications/iTerm.app || -d "$HOME/Applications/iTerm.app" ) ]]; then
     progress "Downloading imgcat"
     if run_step curl -fsSL --max-time 30 https://iterm2.com/utilities/imgcat -o "$IMGCAT_PATH.new"; then
         chmod +x "$IMGCAT_PATH.new"
@@ -205,12 +214,16 @@ if [[ ! -f "$IMGCAT_PATH" && ( -d /Applications/iTerm.app || -d "$HOME/Applicati
     fi
 fi
 TPM_DIR="$CC_HOME/tmux/plugins/tpm"
-if [[ ! -d "$TPM_DIR" ]]; then
+if [[ "$extras" == true && ! -d "$TPM_DIR" ]]; then
     progress "Downloading tmux plugins"
     run_step git clone --depth 1 https://github.com/tmux-plugins/tpm "$TPM_DIR" ||
         warn "Plugin manager unavailable. Session commands will still work."
 fi
-complete_stage "tmux · ttyd"
+if command -v qrencode >/dev/null 2>&1; then
+    complete_stage "tmux · ttyd · QR codes"
+else
+    complete_stage "tmux · ttyd · links only"
+fi
 
 stage "Configuration"
 # Update stock files only. Never overwrite local edits on upgrade.
@@ -240,7 +253,7 @@ for folder in remote ttyd homepage; do
     cp "$SCRIPT_DIR/config/$folder/"*.html "$CC_HOME/config/$folder/"
 done
 cp "$SCRIPT_DIR/config/ttyd/ttyd.conf" "$CC_HOME/config/ttyd/"
-for file in ttyx-ui.sh ttyx_ui.py ttyx_terminal.py ttyx_plan.py ttyx_auth.py ttyx_billing.py ttyx_access.py ttyx_links.py cc-theme.py \
+for file in ttyx-ui.sh ttyx_ui.py ttyx_terminal.py ttyx_plan.py ttyx_auth.py ttyx_billing.py ttyx_access.py ttyx_metrics.py ttyx_links.py cc-theme.py \
             cc-tokens.py cc-remote-server.py cc-relay-server.py cc-proxy-server.py \
             cc-tunnel-client.py cc-tmate-manager.py cc-state-manager.py \
             cc-remote-status.sh _cc-term-core cc-term ttyx; do
@@ -251,7 +264,7 @@ for file in ttyx-ui.sh ttyx_ui.py ttyx_terminal.py ttyx_plan.py ttyx_auth.py tty
     install -m "$perms" "$SCRIPT_DIR/bin/$file" "$CC_HOME/bin/$file.new"
     mv -f "$CC_HOME/bin/$file.new" "$CC_HOME/bin/$file"
 done
-if [[ -x "$TPM_DIR/bin/install_plugins" ]]; then
+if [[ "$extras" == true && -x "$TPM_DIR/bin/install_plugins" ]]; then
     progress "Checking tmux plugins"
     TMUX_PLUGIN_MANAGER_PATH="$CC_HOME/tmux/plugins" run_step "$TPM_DIR/bin/install_plugins" ||
         warn "Some tmux plugins could not be installed."
@@ -309,9 +322,16 @@ if (( warnings > 0 )); then
 fi
 printf '\n'
 tx_item "$launcher work" "Start or resume a session"
-tx_item "$launcher work -r" "Share it in a browser" "$tx_violet"
+tx_item "$launcher work -r" "Scan the QR on your phone" "$tx_violet"
+tx_item "$launcher work -r --read-only" "Watch without allowing input" "$tx_violet"
 tx_item "$launcher -h" "Browse commands" "$tx_pink"
 if [[ "$enable_completion" == true ]]; then
     printf '\n  %sTab completion in new shells · %sttyx %s<Tab>%s\n' "$tx_muted" "$tx_mint" "$tx_pink" "$tx_reset"
 fi
 printf '\n'
+
+printf '\n  Hosted relay usage counts · ttyx stats off to opt out · ttyd.ink/docs#privacy\n'
+if [[ "$share_install" == true && "${CC_PROXY_HOST:-ttyd.ink}" == ttyd.ink && ! -e "$CC_HOME/run/no-stats" ]]; then
+    curl -fsS --max-time 3 -H 'Content-Type: application/json' --data '{"event":"install","source":"direct"}' \
+        https://ttyd.ink/api/events >/dev/null 2>&1 || true
+fi

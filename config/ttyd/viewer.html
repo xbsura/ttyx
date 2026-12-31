@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="referrer" content="no-referrer">
+<title>ttyx · Terminal</title>
+<style nonce="__NONCE__">
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#6dffcf;--line:#2e3245;--bg:#0d0f1a}
+body{margin:0;background:var(--bg);color:#f0f1fe;font:14px system-ui,sans-serif;overflow:hidden}
+main{position:absolute;inset:0 0 auto 0;display:flex;flex-direction:column;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header,nav,form{display:flex;align-items:center;gap:6px;flex:none}
+header{padding:5px 12px;border-bottom:1px solid var(--line);min-height:42px}
+b{font:700 19px Menlo,monospace;letter-spacing:-1px}
+i{font-style:normal;color:var(--mint);margin-right:5px}
+#state{font-size:12px;color:#c7cade;margin-left:auto}
+#state[data-ready=true]{color:var(--mint)}
+#state:before{display:inline-block;content:"";width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px}
+#mode{border-radius:4px;background:#302546;color:#dbbeff;font:600 11px system-ui;padding:4px 7px}
+iframe{flex:1 1 auto;border:none;width:100%;min-height:0;background:#121212}
+button,input{border:1px solid var(--line);border-radius:7px;color:inherit;background:#1b1f2e;height:43px;min-width:0;font:600 14px system-ui;text-align:center;touch-action:manipulation}
+button{cursor:pointer;flex:1;padding:0 3px;-webkit-tap-highlight-color:transparent}
+button:active,button[aria-pressed=true],#send{background:var(--mint);color:#0a2520}
+button:disabled{opacity:.42;cursor:default}
+#retry{flex:none;height:31px;padding:0 10px;color:var(--mint)}
+nav{padding:7px 7px 6px;gap:4px;border-top:1px solid var(--line)}
+nav button{font:500 14px Menlo,monospace}
+nav button[data-arrow]{font:20px system-ui}
+form{padding:0 7px 7px}
+input{padding-inline:10px;text-align:left;background:#090b13;font:16px system-ui;flex:1;outline-color:var(--mint)}
+#send{flex:none;min-width:70px;padding-inline:10px}
+#watch{padding:11px;text-align:center;color:#c7cade;font-size:13px;border-top:1px solid var(--line)}
+[hidden]{display:none!important}
+@media(max-height:450px){header{min-height:31px;padding:3px 10px}button,input{height:36px}nav{padding-block:4px}form{padding-bottom:3px}}
+@media(min-width:720px){nav,form{max-width:720px;width:100%;margin:auto}}
+</style>
+</head>
+<body>
+<main>
+<header><b><i>›_</i>ttyx</b><span id="mode" hidden></span><span id="state" role="status"></span><button id="retry" hidden></button></header>
+<iframe title="Terminal" id="screen" referrerpolicy="no-referrer"></iframe>
+<div id="watch" hidden></div>
+<section id="controls" hidden>
+<nav aria-label="Terminal keys">
+<button data-key="esc">Esc</button><button data-key="tab">Tab</button><button data-key="stop">^C</button>
+<button data-key="left" data-arrow>←</button><button data-key="up" data-arrow>↑</button><button data-key="down" data-arrow>↓</button><button data-key="right" data-arrow>→</button><button data-key="enter" data-arrow>↵</button>
+</nav>
+<form><input id="line" autocomplete="off" autocapitalize="none" spellcheck="false" autocorrect="off" enterkeyhint="send" maxlength="4000"><button id="send" type="submit"></button></form>
+</section>
+</main>
+<script nonce="__NONCE__">
+'use strict';
+const readonly=__READ_ONLY__;
+const zh=(()=>{let pref;try{pref=localStorage.getItem('ttyx.language')}catch{}
+return pref==='zh'||(pref!=='en'&&/^zh/i.test(navigator.language))})();
+const tr=(en,cn)=>zh?cn:en, $=id=>document.getElementById(id);
+if(zh){document.documentElement.lang='zh-CN';document.title='ttyx · 终端'}
+const screenFrame=$('screen'), state=$('state'), line=$('line');
+$('mode').hidden=$('watch').hidden=!readonly;
+$('mode').textContent=tr('Read only','只读');
+$('watch').textContent=tr('Watching live · Remote input is disabled','正在查看终端 · 已禁用远程输入');
+$('controls').hidden=readonly;
+line.placeholder=tr('Reply to this terminal','向当前终端发送内容');
+line.setAttribute('aria-label',line.placeholder);
+$('send').textContent=tr('Send ↵','发送 ↵');
+$('retry').textContent=tr('Reload','重连');
+$('retry').onclick=()=>location.reload();
+const keys={esc:'\x1b',tab:'\t',stop:'\x03',left:'\x1b[D',up:'\x1b[A',down:'\x1b[B',right:'\x1b[C',enter:'\r'};
+let term=null;
+function status(ready){
+    state.textContent=ready?tr('Connected','已连接'):tr('Connecting…','正在连接…');
+    state.dataset.ready=String(ready);
+    document.querySelectorAll('#controls button,#controls input').forEach(el=>el.disabled=!ready);
+}
+status(false);
+const waiting=setInterval(()=>{
+    try{
+        const win=screenFrame.contentWindow;
+        if(!win.term?.element)return;
+        term=win.term;
+        if(readonly)term.options.disableStdin=true;
+        if(innerWidth<600)term.options.fontSize=Math.max(10,Math.min(13,term.options.fontSize));
+        status(true);$('retry').hidden=true;
+        clearInterval(waiting);
+    }catch{}
+},150);
+setTimeout(()=>{if(!term){state.textContent=tr('Check connection','请检查连接');$('retry').hidden=false}},8500);
+window.addEventListener('offline',()=>{status(false);state.textContent=tr('Offline','网络已断开');$('retry').hidden=false});
+window.addEventListener('online',()=>{location.reload()});
+screenFrame.src=location.pathname+'?_ttyx_terminal=1';
+document.querySelectorAll('nav button').forEach(b=>{
+    b.onpointerdown=event=>event.preventDefault();
+    b.onclick=()=>{if(!readonly&&term)term.input(keys[b.dataset.key],true)};
+});
+document.querySelector('form').onsubmit=e=>{
+    e.preventDefault();
+    if(readonly||!term||!line.value||/[\x00-\x1f\x7f]/.test(line.value))return;
+    term.input(line.value+'\r',true);line.value='';
+};
+function size(){
+    const box=window.visualViewport;
+    const main=document.querySelector('main');
+    main.style.height=(box?.height||innerHeight)+'px';
+    main.style.top=(box?.offsetTop||0)+'px';
+}
+window.visualViewport?.addEventListener('resize',size);
+window.visualViewport?.addEventListener('scroll',size);
+window.addEventListener('resize',size);size();
+</script>
+</body>
+</html>

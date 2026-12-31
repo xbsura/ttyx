@@ -50,14 +50,18 @@ if [[ "$DO_REMOTE" -eq 1 ]]; then
     python3 "$SCRIPT_DIR/build-installer.py" > "$installer"
     bash -n "$installer"
 
+    # The demos are deliberately outside the downloadable shell installer.
+    ssh "${REMOTE_USER}@${REMOTE_HOST}" "mkdir -p ${REMOTE_DIR}/assets/demo"
+    scp -q "$PROJECT_DIR/assets/demo/"*.mp4 "$PROJECT_DIR/assets/demo/"*.jpg "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/assets/demo/"
     # Upload files
-    scp -q "$PROJECT_DIR/bin/ttyx_access.py" "$PROJECT_DIR/bin/ttyx_auth.py" "$PROJECT_DIR/bin/ttyx_billing.py" "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/bin/"
+    scp -q "$PROJECT_DIR/bin/ttyx_access.py" "$PROJECT_DIR/bin/ttyx_metrics.py" "$PROJECT_DIR/bin/ttyx_auth.py" "$PROJECT_DIR/bin/ttyx_billing.py" "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/bin/"
     scp -q "$PROJECT_DIR/bin/cc-proxy-server.py" \
         "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/bin/cc-proxy-server.py"
     ok "  Uploaded cc-proxy-server.py"
 
     ssh "${REMOTE_USER}@${REMOTE_HOST}" "mkdir -p ${REMOTE_DIR}/config/ttyd"
     scp -q "$PROJECT_DIR/config/ttyd/gate.html" "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/config/ttyd/gate.html"
+    scp -q "$PROJECT_DIR/config/ttyd/viewer.html" "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/config/ttyd/viewer.html"
     scp -q "$PROJECT_DIR/config/ttyd/index.html" \
         "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/config/ttyd/index.html"
     ok "  Uploaded config/ttyd/index.html"

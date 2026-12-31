@@ -6,7 +6,7 @@
 
 ttyx keeps the agent running in tmux on your host. Enable remote access for a session and ttyd streams it to a browser through an outbound tunnel. The web interface follows your browser language, with English and Chinese available in the language menu.
 
-[![ttyx homepage showing remote access to AI agents and the installation command](assets/ttyx-homepage.png)](https://ttyd.ink/)
+[![Use a phone to answer a live terminal prompt](assets/demo/ttyx-en.jpg)](https://ttyd.ink/?lang=en&ref=github#demo)
 
 ## Install
 
@@ -17,6 +17,10 @@ Run the [official installer](https://ttyd.ink/install) on the host.
 ```bash
 curl -fsSL https://ttyd.ink/install | bash
 ```
+
+Run `ttyx work -r` in a local tab and scan the QR code with your phone. For viewing only, start with `ttyx work -r --read-only`. Remote input is blocked on the Mac. Use `--writable` to explicitly replace that link with an interactive one. Add `-q` to hide the QR. Keep the Mac awake and treat codes and links as secrets.
+
+Core setup checks Bash, tmux, ttyd, qrencode and Python. Pass `bash -s -- --extras` in place of `bash` above for optional CLI tools and tmux plugins. The installer sends completion statistics only with `--share-install`. Use `ttyx stats off` to exclude this installation from hosted relay counts. [Privacy and metrics](https://ttyd.ink/docs#privacy)
 
 ```bash
 ttyx work        # Start a local session or reattach to it

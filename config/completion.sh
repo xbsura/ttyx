@@ -32,6 +32,7 @@ _ttyx_candidates() {
                 if [[ "$mode" == root ]]; then
                     case "$word" in
                         devices) mode=devices; continue ;;
+                        stats) mode=stats; continue ;;
                         terminals) mode=terminals; continue ;;
                         token|tokens|--tokens) mode=tokens; continue ;;
                         -f) mode=refresh; continue ;;
@@ -44,7 +45,7 @@ _ttyx_candidates() {
                 case "$word" in
                     --terminal) expect=terminal ;;
                     -u|-p) expect=value ;;
-                    -r|-q|-s) [[ "$mode" != root ]] || mode=session ;;
+                    -r|-q|-s|--read-only|--writable) [[ "$mode" != root ]] || mode=session ;;
                     --)
                         if (( $# == 0 )); then _ttyx_kind=command; else _ttyx_kind=files; fi
                         return 0 ;;
@@ -60,14 +61,15 @@ _ttyx_candidates() {
         value) return 0 ;;
     esac
     case "$mode" in
-        root) flags=(terminals token save show recover login whoami logout devices plan upgrade billing ls
+        root) flags=(terminals token stats save show recover login whoami logout devices plan upgrade billing ls
                        -ls -new -delete -r -f --terminal -server --update -h -hh --help) ;;
         devices) flags=(--revoke) ;;
+        stats) flags=(on off) ;;
         terminals) flags=(-i --help) ;;
         tokens) flags=(--days --json --help) ;;
         server) flags=(--port --token -b)
                 [[ "$seen" != ' ' ]] || flags+=(-stop) ;;
-        session|named) flags=(-r -q -s -u -p --terminal)
+        session|named) flags=(-r -q -s -u -p --read-only --writable --terminal)
                        [[ "$mode" != named ]] || flags+=(--) ;;
         refresh) flags=(user) ;;
         new|delete) flags=() ;;
