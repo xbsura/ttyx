@@ -21,7 +21,9 @@ source venv/bin/activate
 
 echo "==> Copying proxy server files..."
 # Assume files are uploaded to /tmp/cc-term-deploy/
-cp /tmp/cc-term-deploy/{cc-proxy-server.py,ttyx_billing.py,ttyx_auth.py} bin/
+mkdir -p bin config/ttyd
+cp /tmp/cc-term-deploy/config/ttyd/{gate,index}.html config/ttyd/
+cp /tmp/cc-term-deploy/bin/{cc-proxy-server.py,ttyx_billing.py,ttyx_auth.py,ttyx_access.py} bin/
 chmod +x bin/cc-proxy-server.py
 
 echo "==> Creating systemd service..."
@@ -34,6 +36,8 @@ After=network.target
 Type=simple
 User=root
 WorkingDirectory=$INSTALL_DIR
+Environment=CC_PROXY_BIND=127.0.0.1
+Environment=TTYX_TRUST_PROXY=1
 ExecStart=$INSTALL_DIR/venv/bin/python $INSTALL_DIR/bin/cc-proxy-server.py --port 9999 --html $INSTALL_DIR/config/ttyd/index.html
 Restart=always
 RestartSec=10
@@ -43,7 +47,7 @@ WantedBy=multi-user.target
 EOF
 
 echo "==> Configuring nginx..."
-cp /tmp/cc-term-deploy/nginx.conf /etc/nginx/sites-available/cc-term
+cp /tmp/cc-term-deploy/deploy/nginx.conf /etc/nginx/sites-available/cc-term
 ln -sf /etc/nginx/sites-available/cc-term /etc/nginx/sites-enabled/
 rm -f /etc/nginx/sites-enabled/default
 

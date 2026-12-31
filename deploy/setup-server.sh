@@ -10,7 +10,12 @@ apt-get install -y python3 python3-venv nginx certbot python3-certbot-nginx
 
 echo "==> Setting up cc-term..."
 mkdir -p /opt/cc-term/{bin,config/ttyd,run}
+stage=$(cd "$(dirname "$0")/.." && pwd)
 cd /opt/cc-term
+if [[ "$stage" != /opt/cc-term ]]; then
+    cp "$stage"/bin/{cc-proxy-server.py,ttyx_auth.py,ttyx_billing.py,ttyx_access.py} bin/
+    cp "$stage"/config/ttyd/{gate,index}.html config/ttyd/
+fi
 python3 -m venv venv
 
 echo "==> Creating systemd service..."
@@ -23,6 +28,8 @@ After=network.target
 Type=simple
 User=root
 WorkingDirectory=/opt/cc-term
+Environment=CC_PROXY_BIND=127.0.0.1
+Environment=TTYX_TRUST_PROXY=1
 ExecStart=/opt/cc-term/venv/bin/python /opt/cc-term/bin/cc-proxy-server.py --port 9999 --html /opt/cc-term/config/ttyd/index.html --data-dir /opt/cc-term/run
 Restart=always
 
@@ -55,6 +62,8 @@ server {
         proxy_set_header Upgrade \$http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_read_timeout 86400;
     }

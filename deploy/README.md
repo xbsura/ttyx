@@ -47,7 +47,11 @@ To switch new remote sessions back to [ttyd.ink](https://ttyd.ink/), run `unset 
 | Stop and keep data | Run `docker compose down`. Restart with `docker compose up -d`. |
 | Back up | Protect the named volumes for `relay_state`, `caddy_data` and `caddy_config`. Keep an encrypted copy of the Mac’s `~/.ttyx/run/agg_credentials.json` separately. |
 
-The relay stores group credentials under `/state`. Caddy stores certificates and private keys under `/data`. Live tunnels reconnect after a restart while the Mac is online. Avoid `docker compose down -v` unless you intend to erase the volumes.
+The relay stores group credentials, `access.sqlite` and `access.key` under `/state`. Back these files up together to preserve refreshed links, password protection and attempt limits. Keep the relay port private. Set `TTYX_TRUST_PROXY=1` only behind a trusted proxy that supplies the actual client IP and scheme. The supplied Compose configuration does this for Caddy.
+
+After updating the relay, install the latest client. Use `ttyx demo -r -u alex -p -` to require a password, `ttyx -f demo` to replace just that link and `ttyx -f user` to replace the directory URL. Keep the same `CC_PROXY_HOST` and `CC_PROXY_PORT` for all three commands. See [session access controls](../SECURITY.md).
+
+Caddy stores certificates and private keys under `/data`. Live tunnels reconnect after a restart while the Mac is online. Avoid `docker compose down -v` unless you intend to erase the volumes.
 
 ## Troubleshooting
 

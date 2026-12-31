@@ -16,7 +16,7 @@ _ttyx_candidates() {
             continue
         fi
         case "$mode" in
-            delete|terminals|devices) return 0 ;;
+            delete|terminals|devices|refresh) return 0 ;;
             tokens)
                 case "$word" in
                     --days) expect=days ;;
@@ -34,6 +34,7 @@ _ttyx_candidates() {
                         devices) mode=devices; continue ;;
                         terminals) mode=terminals; continue ;;
                         token|tokens|--tokens) mode=tokens; continue ;;
+                        -f) mode=refresh; continue ;;
                         -server) mode=server; continue ;;
                         -delete|delete) mode=delete; continue ;;
                         -new) mode=new; continue ;;
@@ -60,7 +61,7 @@ _ttyx_candidates() {
     esac
     case "$mode" in
         root) flags=(terminals token save show recover login whoami logout devices plan upgrade billing ls
-                       -ls -new -delete -r --terminal -server --update -h -hh --help) ;;
+                       -ls -new -delete -r -f --terminal -server --update -h -hh --help) ;;
         devices) flags=(--revoke) ;;
         terminals) flags=(-i --help) ;;
         tokens) flags=(--days --json --help) ;;
@@ -68,19 +69,20 @@ _ttyx_candidates() {
                 [[ "$seen" != ' ' ]] || flags+=(-stop) ;;
         session|named) flags=(-r -q -s -u -p --terminal)
                        [[ "$mode" != named ]] || flags+=(--) ;;
+        refresh) flags=(user) ;;
         new|delete) flags=() ;;
     esac
     for word in "${flags[@]}"; do
         [[ "$seen" == *" $word "* ]] || _ttyx_items+=("$word")
     done
     case "$mode" in
-        root|session|delete|new)
+        root|session|delete|new|refresh)
             # Read the live session names, not history, URLs or credentials.
             while IFS= read -r name; do
                 case "$name" in
                     ''|-*|*[!a-zA-Z0-9_-]*) continue ;;
                 esac
-                _ttyx_items+=("$name")
+                [[ "$mode" != refresh || "$name" != user ]] && _ttyx_items+=("$name")
             done < <(command tmux -L cc-term list-sessions -F '#{session_name}' 2>/dev/null)
             ;;
     esac

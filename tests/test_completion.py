@@ -51,6 +51,8 @@ class CompletionTest(unittest.TestCase):
                     ("ttyx terminals -i\t", "terminals -i"),
                     ("ttyx --terminal gh\t", "--terminal ghostty"),
                     ("ttyx -r wo\t", "-r work-tab"),
+                    ("ttyx -f wo\t", "-f work-tab"),
+                    ("ttyx -f us\t", "-f user"),
                     ("ttyx work-tab -r\t", "work-tab -r"),
                     ("ttyx -delete wo\t", "-delete work-tab"),
                     ("ttyx --terminal kitty wo\t", "--terminal kitty work-tab"),

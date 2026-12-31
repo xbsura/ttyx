@@ -8,17 +8,23 @@ Every client obtains an `agg_key` / `agg_secret` credential pair from the proxy 
 
 The proxy server optionally accepts a `--token` flag at startup. When set, the `POST /api/agg/new` endpoint requires this server token before issuing new credentials, restricting who can register sessions.
 
-## Session Access Tokens
+## Session and directory links
 
-Each registered session receives a 12-byte random token encoded as hex (`openssl rand -hex 12`, 96 bits of entropy). The session URL is `https://domain/<group>/<token>/`. The token is the primary access credential — brute-force guessing 96 random bits is computationally infeasible.
+New clients request a random viewer URL independent of the tunnel credential. The aggregate URL lists all current links for this installation. Treat both as private. An unprotected terminal accepts commands from anyone with its link.
 
-Invalid token requests are intentionally delayed by 3 seconds before returning a 404 response, preventing rapid enumeration.
+The relay requires the installation key and secret for `POST /api/links`. Running `ttyx -f work` invalidates that session URL and its browser grants and closes its viewer connections. Running `ttyx -f user` changes the directory URL without changing individual links, the account or the subscription. Rotate both if both were exposed. Older clients retain their existing URLs until rotation. Upgrade both ends before enabling password protection.
 
-## HTTP Basic Auth (Optional)
+## Optional session password
 
-Sessions can be registered with `-u <username> -p <password>`. When set, the proxy server enforces HTTP Basic Auth on the `/<group>/<token>/` path. The browser prompts for credentials before the WebSocket connection is established.
+Use `ttyx work -r -u alex -p -` to enter a password without echoing it. A literal `-p PASSWORD` can expose the password through the process list and shell history. Set a unique password for each session. Use HTTPS outside loopback.
 
-Credentials are stored in the proxy server's process memory only — never written to disk.
+The relay presents a same-origin HTML form. It verifies the username and password using a randomly salted PBKDF2-HMAC-SHA256 digest with 600,000 iterations. The relay retains the verifier and a keyed tag for grouping attempts. It does not persist the submitted password. Successful logins receive an eight-hour, path-scoped HttpOnly cookie with SameSite=Strict and Secure over HTTPS. The grant is tied to the viewer IP and session link and is checked before forwarding HTTP or WebSocket traffic. A relay restart clears browser grants.
+
+## Attempt limits
+
+The relay counts requests in a rolling 24-hour window. After 100 requests for nonexistent viewer links from an IP, even valid session and directory links return the same 404. Each IP can submit credentials ten times per configured password, including successful checks. Reusing a password across sessions shares that budget. Changing the username or refreshing a link does not reset it. Reloading with a valid grant requires no password check.
+
+At either threshold, the corresponding block lasts 24 hours from that attempt. Later blocked requests do not extend it. Blocked logins skip password verification and return the ordinary failure response. The browser receives no attempt counters. Addresses are normalized and stored as keyed tags. The edge proxy must overwrite untrusted forwarding headers and the relay must only trust the configured edge.
 
 ## Transport Encryption
 
@@ -33,9 +39,9 @@ For remote access through NAT, `cc-tunnel-client.py` establishes a persistent We
 3. The proxy bridges the browser's WebSocket to the data channel as a raw byte relay.
 4. Data channels expire after 10 seconds if unclaimed.
 
-## In-Memory State
+## Relay state
 
-Session routes live in memory. Tunnel clients re-register after a restart. Group credentials persist in the relay state directory and the local installation's run directory. Protect the group secret like a password. It authorizes mapping registration. Billing also requires a signed-in device token. A terminal viewer can act as your local user, so keep terminal links private.
+Live tunnels re-register after a restart. Back up `access.sqlite` and `access.key` together. They preserve public aliases, password verifiers and rate limits across restarts. Group credentials persist in the relay state directory and the local installation's run directory. Protect the group secret like a password. It authorizes mapping registration. Billing also requires a signed-in device token. A terminal viewer can act as your local user, so keep terminal links private.
 
 ## Subscription data
 

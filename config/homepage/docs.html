@@ -304,11 +304,15 @@ ttyx myproject -r
 # Register all non-private sessions
 ttyx -r
 
-# Register with password protection
-ttyx myproject -r -u admin -p secret
-
-# Register as private (hidden from aggregate page)
+# Exclude this session from bulk registration
 ttyx myproject -r -s</code></pre>
+
+    <h3>Protect a session and refresh links</h3>
+    <pre><code>ttyx work -r -u alex -p -   # Type the password at a hidden prompt
+ttyx -f work                # Replace only the link to work
+ttyx -f                     # Space to select, Enter to refresh, Esc to cancel
+ttyx -f user                # Replace only the user’s aggregate link</code></pre>
+    <p>The browser asks for the session username and password before it connects. You can also supply a password directly with <code>-p PASSWORD</code>, which can expose it in shell history and process listings. Refreshing a session link disconnects its viewers and invalidates the old address and browser grants. Your terminal and password stay intact. The aggregate link still lists the updated sessions. If it leaked, refresh it separately. A session literally named <code>user</code> can be refreshed with <code>ttyx -f -- user</code>.</p>
 
     <h3 id="colors">Remote terminal colors</h3>
     <p>Remote color import currently supports iTerm2 profiles only. When you enable remote access, ttyx reads the iTerm2 profile named by ITERM_PROFILE or the default profile. It uses your Mac’s appearance for profiles with separate light and dark palettes. Only the colors are sent to the terminal. If the profile is unavailable, ttyx uses its built-in theme.</p>
@@ -387,7 +391,9 @@ TTYX_ITERM_PROFILE="Default" TTYX_THEME=dark ttyx work -r</code></pre>
       <tr><td><code>ttyx &lt;name&gt; -r</code></td><td>Enable remote access to a named session. Create it if needed.</td></tr>
       <tr><td><code>ttyx -r -q</code></td><td>Remote without QR code</td></tr>
       <tr><td><code>ttyx -r -s</code></td><td>Register as private session</td></tr>
-      <tr><td><code>ttyx -r -u user -p pass</code></td><td>Remote with auth</td></tr>
+      <tr><td><code>ttyx work -r -u USER -p -</code></td><td>Protect a session with a username and password.</td></tr>
+      <tr><td><code>ttyx -f [name]</code></td><td>Refresh a remote link or select multiple sessions.</td></tr>
+      <tr><td><code>ttyx -f user</code></td><td>Refresh only the aggregate link.</td></tr>
       <tr><td><code>ttyx -server</code></td><td>Start proxy server</td></tr>
       <tr><td><code>ttyx -server -stop</code></td><td>Stop proxy server</td></tr>
       <tr><td><code>ttyx login</code> · <code>ttyx logout</code></td><td>Sign in or sign out on this Mac</td></tr>
@@ -553,8 +559,14 @@ ttyx work -r             # 给已有会话开启远程访问</code></pre>
     <h3>在 tmux 外开启</h3>
     <pre><code>ttyx work -r                  # 只开启 work
 ttyx -r                       # 开启所有非私有会话
-ttyx work -r -u user -p pass  # 使用用户名和密码，请替换示例值
 ttyx work -r -s               # 跳过批量开启</code></pre>
+    <h3>会话门禁与链接刷新</h3>
+    <pre><code>ttyx work -r -u alex -p -   # 隐藏输入密码，避免写入命令历史
+ttyx -f work                # 只刷新 work 的链接
+ttyx -f                     # 空格多选，回车刷新，Esc 取消
+ttyx -f user                # 只刷新用户聚合链接</code></pre>
+    <p>浏览器会在连接终端前验证会话的用户名和密码。也可以用 <code>-p PASSWORD</code> 直接传入密码，但明文可能出现在命令历史和进程列表中。刷新会话链接会断开该链接上的访问者，使旧地址和浏览器授权失效，保留本地会话与原密码。聚合页仍可查看新链接，若聚合链接也已泄露，请单独刷新它。如果会话就叫 <code>user</code>，请用 <code>ttyx -f -- user</code>。</p>
+
     <h3 id="colors">远程终端颜色</h3>
     <p>目前支持导入 iTerm2 配色。开启远程访问时读取 ITERM_PROFILE 指定的配置或默认配置，支持跟随浅色和深色外观。仅传递颜色值，读取失败时使用内置主题。</p>
     <pre><code>TTYX_FONT_SIZE=16 ttyx work -r
@@ -594,6 +606,9 @@ ttyx -server -stop            # 停止本机代理和远程访问</code></pre>
 ttyx -ls                    # 列出会话
 ttyx -delete NAME           # 删除指定会话
 ttyx -r                     # 查看链接，在 tmux 外会批量开启远程访问
+ttyx work -r -u USER -p -   # 设置会话用户名并隐藏输入密码
+ttyx -f [name]              # 刷新会话链接，不传名字时可多选
+ttyx -f user                # 单独刷新聚合链接
 ttyx save / show / recover  # 保存、查看或恢复布局
 ttyx login / logout         # 登录或退出
 ttyx whoami / devices       # 查看账号或已登录设备

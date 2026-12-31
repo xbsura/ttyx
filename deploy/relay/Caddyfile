@@ -1,12 +1,10 @@
 {$TTYX_DOMAIN} {
 	# Only a trusted Mac and its viewers should be able to reach this relay.
 	@outside not remote_ip {$TTYX_ALLOWED_IPS}
-	@routes path /api/agg/new /api/register /api/unregister /api/tunnel /api/tunnel/data/*
-	@session path_regexp ^/[a-f0-9]{12}(/.*)?$
-	@directory {
-		path /api/sessions
-		expression `{http.request.uri.query}.matches('^agg_key=[a-f0-9]{12}$')`
-	}
+	@routes path /api/agg/new /api/links /api/register /api/unregister /api/tunnel /api/tunnel/data/*
+	# Send missing viewer links to the relay too, so they count toward the IP limit.
+	@session not path / /api /api/* /docs /login /install /tmate/* /favicon.ico /robots.txt
+	@directory path /api/sessions
 
 	route {
 		respond @outside "Private relay" 403

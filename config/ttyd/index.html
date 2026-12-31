@@ -969,27 +969,7 @@ if(zh){
         }
 
         function sessionLaunchUrl(item) {
-            let url = fullProxyUrl(item.proxy_path) || item.web_url || '';
-
-            // Add authentication to URL if session is protected
-            if (item.protected && url) {
-                const authKey = `auth_${item.name}`;
-                const authHeader = sessionStorage.getItem(authKey);
-                if (authHeader) {
-                    try {
-                        const decoded = atob(authHeader);
-                        const urlObj = new URL(url);
-                        const [username, password] = decoded.split(':', 2);
-                        urlObj.username = username;
-                        urlObj.password = password;
-                        url = urlObj.toString();
-                    } catch (e) {
-                        // Keep original URL if parsing fails
-                    }
-                }
-            }
-
-            return url;
+            return fullProxyUrl(item.proxy_path) || item.web_url || '';
         }
 
         function isMobileMode() {
@@ -1019,6 +999,10 @@ if(zh){
 
         async function fetchJson(url) {
             const response = await fetch(url, { cache: 'no-store' });
+            if (response.status === 404 && url.startsWith('/api/sessions')) {
+                location.reload();
+                throw new Error('Not found');
+            }
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}`);
             }
@@ -1277,6 +1261,7 @@ if(zh){
             }
 
             elements.mobileHeader.classList.remove('hidden');
+            elements.mobilePaneButton.hidden = Boolean(findSession(state.mobile.selectedSession)?.protected);
 
             if (state.mobile.stage === 'viewer') {
                 showMobileSheet(false);
@@ -1417,37 +1402,7 @@ if(zh){
                 return;
             }
 
-            // Check if session is protected and needs authentication
-            if (item.protected) {
-                const authKey = `auth_${name}`;
-                let authHeader = sessionStorage.getItem(authKey);
-
-                if (!authHeader) {
-                    const username = prompt(tr(`Session "${name}" requires authentication\n\nUsername:`,`会话「${name}」需要身份验证。\n\n用户名`));
-                    if (!username) return;
-                    const password = prompt(tr(`Password:`,`密码`));
-                    if (!password) return;
-                    authHeader = btoa(`${username}:${password}`);
-                    sessionStorage.setItem(authKey, authHeader);
-                }
-
-                // Test authentication by fetching the URL
-                const url = sessionLaunchUrl(item);
-                try {
-                    const response = await fetch(url, {
-                        method: 'HEAD',
-                        headers: { 'Authorization': `Basic ${authHeader}` }
-                    });
-                    if (response.status === 401) {
-                        sessionStorage.removeItem(authKey);
-                        alert(tr('Authentication failed, please try again','认证失败，请重试'));
-                        return;
-                    }
-                } catch (e) {
-                    // Continue anyway, let iframe handle it
-                }
-            }
-
+            // Protected sessions render the relay's gate inside their own frame.
             state.activeName = item.name;
             state.activePane = null;
             rememberDesktopSession(item.name);
@@ -1456,7 +1411,7 @@ if(zh){
             renderDesktopTabs();
             setEmptyState(false);
 
-            await normalizeSession(item.name);
+            if (!item.protected) await normalizeSession(item.name);
             await loadFrame(item, {
                 forceReload: options.forceReload !== false,
                 loadingText: tr('Restoring tmux view...','正在恢复 tmux 视图…'),
@@ -1465,6 +1420,18 @@ if(zh){
 
         async function chooseMobileSession(name) {
             state.mobile.selectedSession = name;
+            const item = findSession(name);
+            if (item?.protected) {
+                state.mobile.panes = [];
+                state.mobile.stage = 'viewer';
+                state.activeName = name;
+                state.activePane = null;
+                rememberMobileSession(name);
+                updateViewerCopy();
+                renderMobileSheet();
+                await loadFrame(item);
+                return;
+            }
             state.mobile.stage = 'panes';
             rememberMobileSession(name);
             showLoading(tr('Loading panes...','正在加载窗格…'), '');
@@ -1579,7 +1546,7 @@ if(zh){
                     );
 
                     // Silent poll with same active session — tabs already re-rendered, skip
-                    if (options.silent && desired.name === previousActiveName) {
+                    if (options.silent && desired.name === previousActiveName && elements.frame.dataset.currentUrl === sessionLaunchUrl(desired)) {
                         hideLoading();
                     } else {
                         await activateDesktopSession(desired.name, { forceReload: true });
@@ -1594,6 +1561,10 @@ if(zh){
                     }
                     updateViewerCopy();
                     renderMobileSheet();
+                    const active = findSession(state.activeName);
+                    if (state.mobile.stage === 'viewer' && active && elements.frame.dataset.currentUrl !== sessionLaunchUrl(active)) {
+                        await loadFrame(active);
+                    }
                 }
             } catch (_) {
                 elements.sessionSummary.textContent = tr('Failed to load sessions','加载会话失败');

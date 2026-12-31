@@ -240,7 +240,7 @@ for folder in remote ttyd homepage; do
     cp "$SCRIPT_DIR/config/$folder/"*.html "$CC_HOME/config/$folder/"
 done
 cp "$SCRIPT_DIR/config/ttyd/ttyd.conf" "$CC_HOME/config/ttyd/"
-for file in ttyx-ui.sh ttyx_ui.py ttyx_terminal.py ttyx_plan.py ttyx_auth.py ttyx_billing.py cc-theme.py \
+for file in ttyx-ui.sh ttyx_ui.py ttyx_terminal.py ttyx_plan.py ttyx_auth.py ttyx_billing.py ttyx_access.py ttyx_links.py cc-theme.py \
             cc-tokens.py cc-remote-server.py cc-relay-server.py cc-proxy-server.py \
             cc-tunnel-client.py cc-tmate-manager.py cc-state-manager.py \
             cc-remote-status.sh _cc-term-core cc-term ttyx; do

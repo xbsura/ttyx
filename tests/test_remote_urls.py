@@ -36,3 +36,44 @@ class RemoteLinksTest(unittest.TestCase):
                     self.assertIn("Already registered: work", plain)
                     self.assertEqual(plain.split()[-4:], ["URL:", origin+"/group/session/", "Aggregate:", origin+"/group"])
                     self.assertEqual(meta.read_text(), saved)
+
+
+class RefreshPickerTest(unittest.TestCase):
+    def test_multi_select_and_cancel(self):
+        import fcntl
+        import pty
+        import select
+        import struct
+        import termios
+        import time
+        program = ("import ttyx_links; "
+                   "print('RESULT=' + ','.join(ttyx_links.choose(['api','docs','work'])))")
+        for keys, expected in [(b" \x1b[B\x1b[B \r", "api,work"), (b"a\r", "api,docs,work"), (b" q", "")]:
+            with self.subTest(keys=keys):
+                master, slave = pty.openpty()
+                try:
+                    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+                    original = termios.tcgetattr(slave)
+                    child = subprocess.Popen([sys.executable, "-B", "-c", program], cwd=CLI.parent,
+                                             stdin=slave, stdout=slave, stderr=slave)
+                    try:
+                        out = b""
+                        until = time.monotonic() + 5
+                        while b"RESULT=" not in out and time.monotonic() < until:
+                            if select.select([master], [], [], .1)[0]:
+                                out += os.read(master, 8192)
+                                if keys and b"Old links" in out:
+                                    os.write(master, keys)
+                                    keys = None
+                        self.assertIn(("RESULT=" + expected + "\r\n").encode(), out)
+                        self.assertEqual(child.wait(timeout=2), 0)
+                        # macOS may set PENDIN when switching back to canonical mode.
+                        flags = termios.ICANON | termios.ECHO | termios.ISIG
+                        self.assertEqual(termios.tcgetattr(slave)[3] & flags, original[3] & flags)
+                    finally:
+                        if child.poll() is None:
+                            child.kill()
+                            child.wait()
+                finally:
+                    os.close(slave)
+                    os.close(master)

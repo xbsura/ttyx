@@ -181,8 +181,8 @@ class TunnelClient:
         )
         body = json.dumps({
             "kind": "tunnel",
-            "username": os.getenv("CC_TUNNEL_USER", ""),
-            "password": os.getenv("CC_TUNNEL_PASSWORD", ""),
+            "link_version": 2,
+            "resume": True,
             "token": self.token,
             "agg_key": self.agg_key,
             "agg_secret": self.agg_secret,

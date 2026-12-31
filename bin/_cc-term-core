@@ -162,7 +162,12 @@ register_ttyd_session() {
     local password="${5:-}"
     local meta_file ttyd_port token register_result proxy_path ttyd_pid tunnel_pid
     local session_meta windows attached remote_ttyd_port
-    local AGG_KEY AGG_SECRET
+    local AGG_KEY AGG_SECRET USER_KEY IS_PROTECTED
+
+    if [[ -n "$password" && "$proxy_port" != 443 && "$proxy_host" != 127.0.0.1 && "$proxy_host" != localhost ]]; then
+        err "Password protection requires HTTPS on the remote relay."
+        return 1
+    fi
 
     if ! command -v ttyd >/dev/null 2>&1; then
         err "ttyd is not installed. Install it first with: brew install ttyd"
@@ -175,9 +180,13 @@ register_ttyd_session() {
     fi
 
     mkdir -p "$REMOTE_PID_DIR"
+    meta_file=$(ttyd_meta_path "$session_name")
+    if [[ -z "$password" && -f "$meta_file" ]] && grep -Eq '"protected"[[:space:]]*:[[:space:]]*true' "$meta_file"; then
+        err "Session '$session_name' is protected. Use ttyx -f $session_name to refresh its link or provide -u and -p."
+        return 1
+    fi
     stop_ttyd_registration "$session_name" >/dev/null 2>&1 || true
 
-    meta_file=$(ttyd_meta_path "$session_name")
     ttyd_port=$(find_free_port 17681)
     token=$(openssl rand -hex 12)
 
@@ -228,6 +237,7 @@ import http.client, json, os, sys, ssl
 use_tunnel = os.environ.get('USE_TUNNEL', '0') == '1'
 body = json.dumps({
     'kind': 'tunnel' if use_tunnel else 'ttyd',
+    'link_version': 2,
     'name': os.environ['SESSION_NAME'],
     'label': os.environ['SESSION_NAME'],
     'port': 0 if use_tunnel else int(os.environ['TTYD_PORT']),
@@ -284,7 +294,17 @@ except Exception as exc:
         return 1
     fi
 
-    proxy_path=$(REGISTER_RESULT="$register_result" "$CC_PYTHON" -c "import json, os; data = json.loads(os.environ['REGISTER_RESULT']); print(data.get('path', ''))")
+    IFS='|' read -r proxy_path USER_KEY IS_PROTECTED < <(REGISTER_RESULT="$register_result" "$CC_PYTHON" -c "
+import json, os
+data = json.loads(os.environ['REGISTER_RESULT'])
+if data.get('link_version') == 2:
+    print('%s|%s|%s' % (data['path'], data['user_key'], int(data['protected'])))
+")
+    if [[ -z "$USER_KEY" ]]; then
+        kill "$ttyd_pid" 2>/dev/null || true
+        err "This relay needs an update to support secure session links."
+        return 1
+    fi
 
     if [[ -z "$proxy_path" ]]; then
         err "Proxy server returned an incomplete registration for '$session_name'."
@@ -302,7 +322,7 @@ except Exception as exc:
             tunnel_server="ws://${proxy_host}:${proxy_port}"
         fi
         info "Starting tunnel to $proxy_host..."
-        CC_TUNNEL_AGG_SECRET="$AGG_SECRET" CC_TUNNEL_USER="$username" CC_TUNNEL_PASSWORD="$password" "$CC_PYTHON" "$TUNNEL_CLIENT" \
+        CC_TUNNEL_AGG_SECRET="$AGG_SECRET" "$CC_PYTHON" "$TUNNEL_CLIENT" \
             --server "$tunnel_server" \
             --token "$token" \
             --local-port "$ttyd_port" \
@@ -318,7 +338,7 @@ except Exception as exc:
         fi
     fi
 
-    PROXY_HOST="$proxy_host" PROXY_PORT="$proxy_port" META_FILE="$meta_file" SESSION_NAME="$session_name" TOKEN="$token" PID="$ttyd_pid" TTYD_PORT="$ttyd_port" WINDOWS="$windows" ATTACHED="$attached" PROXY_PATH="$proxy_path" TUNNEL_PID="${tunnel_pid:-0}" AGG_KEY="$AGG_KEY" "$CC_PYTHON" -c "
+    USER_KEY="$USER_KEY" IS_PROTECTED="$IS_PROTECTED" PROXY_HOST="$proxy_host" PROXY_PORT="$proxy_port" META_FILE="$meta_file" SESSION_NAME="$session_name" TOKEN="$token" PID="$ttyd_pid" TTYD_PORT="$ttyd_port" WINDOWS="$windows" ATTACHED="$attached" PROXY_PATH="$proxy_path" TUNNEL_PID="${tunnel_pid:-0}" AGG_KEY="$AGG_KEY" "$CC_PYTHON" -c "
 import json, os
 os.umask(0o077)
 with open(os.environ['META_FILE'], 'w') as f:
@@ -330,6 +350,8 @@ with open(os.environ['META_FILE'], 'w') as f:
         'windows': os.environ['WINDOWS'],
         'attached': os.environ['ATTACHED'],
         'proxy_path': os.environ['PROXY_PATH'],
+        'user_key': os.environ['USER_KEY'],
+        'protected': os.environ['IS_PROTECTED'] == '1',
         'proxy_host': os.environ['PROXY_HOST'],
         'proxy_port': int(os.environ['PROXY_PORT']),
         'tunnel_pid': int(os.environ['TUNNEL_PID']),
@@ -340,10 +362,10 @@ with open(os.environ['META_FILE'], 'w') as f:
     # Build URLs based on proxy configuration
     if [[ "$proxy_port" == "443" ]]; then
         TTYD_REGISTERED_URL="https://${proxy_host}${proxy_path}"
-        TTYD_AGGREGATE_URL="https://${proxy_host}/${AGG_KEY}"
+        TTYD_AGGREGATE_URL="https://${proxy_host}/${USER_KEY}"
     else
         TTYD_REGISTERED_URL="http://${proxy_host}:${proxy_port}${proxy_path}"
-        TTYD_AGGREGATE_URL="http://${proxy_host}:${proxy_port}/${AGG_KEY}"
+        TTYD_AGGREGATE_URL="http://${proxy_host}:${proxy_port}/${USER_KEY}"
     fi
     return 0
 }
@@ -770,7 +792,7 @@ import json, os
 try:
     with open(os.environ['META_FILE']) as f:
         data = json.load(f)
-        print(f\"{data.get('session_name', '')}|{data.get('proxy_path', '')}|{data.get('pid', '')}|{data.get('agg_key', '')}\")
+        print(f\"{data.get('session_name', '')}|{data.get('proxy_path', '')}|{data.get('pid', '')}|{data.get('user_key') or data.get('agg_key', '')}\")
 except Exception:
     print('')
 ")
@@ -808,6 +830,7 @@ except Exception:
         OPT_PRIVATE=0
         OPT_USERNAME=""
         OPT_PASSWORD=""
+        AUTH_GIVEN=0
         while [[ $# -gt 0 ]]; do
             case "$1" in
                 --terminal)
@@ -822,13 +845,32 @@ except Exception:
                 -r)      OPT_REMOTE=1 ;;
                 -q)      OPT_QUIET=1 ;;
                 -s)      OPT_PRIVATE=1 ;;
-                -u)      shift; OPT_USERNAME="${1:-}" ;;
-                -p)      shift; OPT_PASSWORD="${1:-}" ;;
+                -u|-p)
+                    [[ $# -gt 1 && -n "$2" && "$2" != -u && "$2" != -p && "$2" != -r && "$2" != -- ]] || { err "Provide both -u USER and -p PASSWORD with -r."; exit 2; }
+                    AUTH_GIVEN=1
+                    if [[ "$1" == -u ]]; then OPT_USERNAME="$2"; else OPT_PASSWORD="$2"; fi
+                    shift ;;
                 -*)      err "Unsupported option. See ttyx -h."; exit 2 ;;
                 *)       [[ -z "$SESSION_NAME" ]] && SESSION_NAME="$1" ;;
             esac
             shift
         done
+
+        if [[ "$AUTH_GIVEN" == 1 && ( "$OPT_REMOTE" != 1 || -z "${OPT_USERNAME//[[:space:]]/}" || -z "$OPT_PASSWORD" ) ]]; then
+            err "Provide both -u USER and -p PASSWORD with -r."
+            exit 2
+        fi
+
+        if [[ "$OPT_PASSWORD" == - ]]; then
+            [[ -t 0 ]] || { err "A terminal is required for hidden password entry."; exit 2; }
+            IFS= read -r -s -p "Session password: " OPT_PASSWORD || exit 2
+            printf '\n' >&2
+            [[ -n "$OPT_PASSWORD" ]] || { err "Password cannot be empty."; exit 2; }
+        fi
+        if (( ${#OPT_USERNAME} > 256 || ${#OPT_PASSWORD} > 1024 )); then
+            err "Use up to 256 characters for the username and 1024 for the password."
+            exit 2
+        fi
 
         if [[ "$LAUNCH" == 1 && ! "$SESSION_NAME" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_-]*$ ]]; then
             err "Specify one session name using letters, numbers, _ or -."
@@ -848,13 +890,13 @@ except Exception:
 
             # Check if already registered
             ER_META=$(ttyd_meta_path "$ER_SESSION")
-            if [[ -f "$ER_META" ]]; then
+            if [[ -f "$ER_META" && "$AUTH_GIVEN" == 0 ]]; then
                 ER_INFO=$(META_FILE="$ER_META" "$CC_PYTHON" -c "
 import json, os
 try:
     with open(os.environ['META_FILE']) as f:
         data = json.load(f)
-    print('%s|%s|%s' % (data.get('proxy_path', ''), data.get('pid', ''), data.get('agg_key', '')))
+    print('%s|%s|%s' % (data.get('proxy_path', ''), data.get('pid', ''), data.get('user_key') or data.get('agg_key', '')))
 except Exception:
     print('||')
 " 2>/dev/null)

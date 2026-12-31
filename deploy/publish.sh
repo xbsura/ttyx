@@ -51,12 +51,13 @@ if [[ "$DO_REMOTE" -eq 1 ]]; then
     bash -n "$installer"
 
     # Upload files
-    scp -q "$PROJECT_DIR/bin/ttyx_auth.py" "$PROJECT_DIR/bin/ttyx_billing.py" "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/bin/"
+    scp -q "$PROJECT_DIR/bin/ttyx_access.py" "$PROJECT_DIR/bin/ttyx_auth.py" "$PROJECT_DIR/bin/ttyx_billing.py" "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/bin/"
     scp -q "$PROJECT_DIR/bin/cc-proxy-server.py" \
         "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/bin/cc-proxy-server.py"
     ok "  Uploaded cc-proxy-server.py"
 
     ssh "${REMOTE_USER}@${REMOTE_HOST}" "mkdir -p ${REMOTE_DIR}/config/ttyd"
+    scp -q "$PROJECT_DIR/config/ttyd/gate.html" "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/config/ttyd/gate.html"
     scp -q "$PROJECT_DIR/config/ttyd/index.html" \
         "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/config/ttyd/index.html"
     ok "  Uploaded config/ttyd/index.html"
@@ -93,6 +94,8 @@ After=network.target
 Type=simple
 User=root
 WorkingDirectory=/opt/cc-term
+Environment=CC_PROXY_BIND=127.0.0.1
+Environment=TTYX_TRUST_PROXY=1
 ExecStart=/opt/cc-term/venv/bin/python /opt/cc-term/bin/cc-proxy-server.py --port 9999 --html /opt/cc-term/config/ttyd/index.html --data-dir /opt/cc-term/run --homepage-dir /opt/cc-term/config/homepage
 Restart=always
 

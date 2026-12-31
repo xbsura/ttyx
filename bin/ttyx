@@ -20,10 +20,14 @@ usage() {
     tx_section '02' 'REMOTE ACCESS' "$tx_violet"
     tx_item 'ttyx -r' 'Show session links and user links' "$tx_violet"
     tx_item 'ttyx work -r' 'Enable remote access for work' "$tx_violet"
+    tx_item 'ttyx work -r -u USER -p -' 'Enter a password privately' "$tx_violet"
+    tx_item 'ttyx -f [name]' 'Refresh a link or select sessions' "$tx_violet"
+    tx_item 'ttyx -f user' 'Refresh only the user link' "$tx_violet"
     if [[ "${1:-}" == full ]]; then
         tx_item 'ttyx -server -stop' 'Stop all remote access' "$tx_violet"
         tx_item 'ttyx -server' 'Start a local relay on port 9999' "$tx_violet"
-        tx_item '-u USER -p PASS' 'Protect remote access' "$tx_violet"
+        tx_item '-r -u USER -p PASS' 'Set credentials directly (visible in history)' "$tx_violet"
+        tx_item 'ttyx -f -- user' 'Refresh a session named user' "$tx_violet"
         tx_item '-s' 'Exclude this session from bulk remote access' "$tx_violet"
     fi
     printf '  %sOutside tmux, ttyx -r enables remote access for all non-private sessions.%s\n' "$tx_muted" "$tx_reset"
@@ -77,6 +81,13 @@ if [[ $# -eq 0 ]]; then
 fi
 
 case "$1" in
+    -f)
+        shift
+        tool="$SCRIPT_DIR/ttyx_links.py"
+        [[ -f "$tool" ]] || tool="$CC_HOME/bin/ttyx_links.py"
+        [[ -x "$CC_PYTHON" ]] || CC_PYTHON=python3
+        exec "$CC_PYTHON" "$tool" "$@"
+        ;;
     terminals)
         shift
         tool="$SCRIPT_DIR/ttyx_terminal.py"

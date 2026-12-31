@@ -53,6 +53,15 @@ Upgrading from `cc-term` keeps the old command available and migrates `~/.cc-ter
 
 Keep the host awake while your agent works. After `ttyx work -r`, open the **session URL** to go straight to `work`, or the **aggregate URL** to switch between remote sessions. Inside a session with remote access enabled, run `ttyx -r` to display the existing links again. Re-running `ttyx work -r` replaces the session link and disconnects its viewers. **Outside tmux, bare `ttyx -r` enables remote access for all non-private sessions.**
 
+```sh
+ttyx work -r -u alex -p -   # Type the password at a hidden prompt
+ttyx -f work                # Replace only the link to work
+ttyx -f                     # Space to select, Enter to refresh, Esc to cancel
+ttyx -f user                # Replace only the user’s aggregate link
+```
+
+The browser asks for the session username and password before it connects. You can also supply a password directly with `-p PASSWORD`, which can expose it in shell history and process listings. Refreshing a session link disconnects its viewers and invalidates the old address and browser grants. Your terminal and password stay intact. The aggregate link still lists the updated sessions. If it leaked, refresh it separately. A session literally named `user` can be refreshed with `ttyx -f -- user`.
+
 > [!WARNING]
 > Treat both URLs like passwords. A viewer can type commands as your local user. Keep links out of screenshots, issue reports and shared logs. [Remote access settings](https://ttyd.ink/docs#remote) cover additional password protection. Run `ttyx -server -stop` on the Mac to stop remote access to all its sessions without ending the local sessions.
 

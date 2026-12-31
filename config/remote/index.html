@@ -307,18 +307,6 @@ if(zh){
     connect(name, proxyPath);
   };
 
-  window.connectProtectedSession = function(name, proxyPath) {
-    const username = prompt(tr(`Session "${name}" is protected.\n\nUsername:`,`会话「${name}」需要身份验证。\n\n用户名`));
-    if (!username) return;
-    const password = prompt(tr(`Password:`,`密码`));
-    if (!password) return;
-
-    // Store credentials for this session
-    sessionStorage.setItem(`auth_${name}`, btoa(`${username}:${password}`));
-    term.clear();
-    connect(name, proxyPath);
-  };
-
   function loadSessions() {
     const sessionsUrl = AGG_KEY ? '/api/sessions?agg_key=' + encodeURIComponent(AGG_KEY) : '/api/sessions';
     fetch(sessionsUrl)
@@ -329,16 +317,25 @@ if(zh){
           <div class="name">+ ${tr('New Shell','新建命令行')}</div>
           <div class="meta">${tr('Start a new bash session','开启新的 Bash 会话')}</div>
         </div>`;
-        sessions.forEach(s => {
-          const badge = s.attached > 0 ? tr(' (attached)','（已连接）') : '';
-          const nameDisplay = s.protected ? '🔒 ' + s.name : s.name;
-          const onclick = s.protected ? `connectProtectedSession('${s.name}', '${s.proxy_path}')` : `connectSession('${s.name}', '${s.proxy_path}')`;
-          html += `<div class="session-card" onclick="${onclick}">
-            <div class="name">${nameDisplay}${badge}</div>
-            <div class="meta">${s.windows} ${tr('window(s)','个窗口')}</div>
-          </div>`;
-        });
         list.innerHTML = html;
+        sessions.forEach(s => {
+          const card = document.createElement('div');
+          card.className = 'session-card';
+          const title = document.createElement('div');
+          title.className = 'name';
+          title.textContent = (s.protected ? '🔒 ' : '') + s.name + (s.attached > 0 ? tr(' (attached)','（已连接）') : '');
+          const meta = document.createElement('div');
+          meta.className = 'meta';
+          meta.textContent = s.windows + tr(' window(s)',' 个窗口');
+          card.append(title,meta);
+          card.onclick = () => {
+            if (s.protected) {
+              const url = new URL(s.proxy_path, location.origin);
+              if (url.origin === location.origin) location.assign(url);
+            } else connectSession(s.name, s.proxy_path);
+          };
+          list.append(card);
+        });
       })
       .catch(() => {});
   }
