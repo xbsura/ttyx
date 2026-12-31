@@ -13,6 +13,8 @@ import sys
 import tempfile
 from urllib.parse import urlparse
 
+from ttyx_billing import OFFER, SUBSCRIPTION_NAME
+
 HOME = Path.home() / ".ttyx"
 RUN = HOME / "run"
 LOCAL_SESSION_LIMIT = 99
@@ -204,14 +206,18 @@ def start_billing(checkout):
     if checkout and data["plan"] == "Pro":
         print("ttyx Pro is already active. Run ttyx billing to manage it.")
         return
+    if checkout:
+        pair = dict(pair, offer=OFFER)
     result = relay("/api/billing/" + ("checkout" if checkout else "portal"), pair)
+    if checkout and result.get("offer") != OFFER:
+        raise RuntimeError("Unable to confirm the monthly price. No checkout opened.")
     url = result["url"]
     parsed = urlparse(url)
     if parsed.scheme != "https" or parsed.hostname not in ("checkout.stripe.com", "billing.stripe.com"):
         raise RuntimeError("Invalid Stripe redirect.")
     if result["billing"] == "test":
         print("Stripe test mode · use test payment details only.")
-    print("ttyx Pro · CNY 9.90/month · Remote access for 99 sessions" if checkout else "Manage your subscription")
+    print(f"{SUBSCRIPTION_NAME} · USD 2.99/month · Remote access for 99 sessions" if checkout else "Manage your subscription")
     if subprocess.run(["open", url],check=False).returncode:
         raise RuntimeError("Could not open Stripe. Retry from this Mac.")
 

@@ -4,7 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>ttyx</title>
-    <style>
+    <script>
+const langPref=(()=>{const q=new URLSearchParams(location.search).get('lang');if(['zh','en','auto'].includes(q))return q;try{return localStorage.getItem('ttyx.language')}catch{return null}})();
+const zh=langPref==='zh'||(langPref!=='en'&&/^zh(?:[-_]|$)/i.test(navigator.language||navigator.languages?.[0]||'en'));
+document.documentElement.lang=zh?'zh-CN':'en';
+const tr=(en,cn)=>zh?cn:en;
+</script>
+<style>
         :root {
             color-scheme: dark;
             --bg-top: #2f2f2f;
@@ -788,7 +794,9 @@
                 padding: 24px;
             }
         }
-    </style>
+
+html:lang(en) .zh-only,html:lang(zh) .en-only{display:none!important}
+</style>
 </head>
 <body>
     <div class="app-shell">
@@ -799,8 +807,8 @@
                 </div>
             </div>
             <div class="chrome-right">
-                <div id="memory-pill" class="memory-pill">Remembers last session</div>
-                <div id="status-pill" class="status-pill">sessions ready</div>
+                <div id="memory-pill" class="memory-pill" data-zh="记住上次会话">Remembers last session</div>
+                <div id="status-pill" class="status-pill" data-zh="会话就绪">sessions ready</div>
             </div>
         </header>
 
@@ -808,10 +816,10 @@
             <aside class="rail">
                 <div class="rail-head">
                     <div>
-                        <h2>Sessions</h2>
-                        <p id="session-summary">Loading sessions...</p>
+                        <h2 data-zh="会话">Sessions</h2>
+                        <p id="session-summary" data-zh="正在加载会话…">Loading sessions...</p>
                     </div>
-                    <button id="refresh-btn" class="refresh-btn" type="button">Refresh</button>
+                    <button id="refresh-btn" class="refresh-btn" type="button" data-zh="刷新">Refresh</button>
                 </div>
                 <div id="tab-list" class="tab-list"></div>
                 <div class="rail-foot">
@@ -824,8 +832,8 @@
                     <div class="viewer-tabs">
                         <div class="viewer-tab">
                             <span class="dot"></span>
-                            <strong id="viewer-title">Waiting</strong>
-                            <span id="viewer-subtitle">Terminal view</span>
+                            <strong id="viewer-title" data-zh="等待连接">Waiting</strong>
+                            <span id="viewer-subtitle" data-zh="终端视图">Terminal view</span>
                         </div>
                     </div>
                     <div class="desktop-hint">
@@ -836,12 +844,12 @@
                 <div class="viewer-body">
                     <div id="mobile-header" class="mobile-header hidden">
                         <div class="mobile-header-copy">
-                            <strong id="mobile-header-title">Select session</strong>
-                            <span id="mobile-header-subtitle">Choose a session, then a pane</span>
+                            <strong id="mobile-header-title" data-zh="选择会话">Select session</strong>
+                            <span id="mobile-header-subtitle" data-zh="先选择会话，再选择窗格">Choose a session, then a pane</span>
                         </div>
                         <div class="mobile-actions">
-                            <button id="mobile-session-btn" class="mobile-action-btn" type="button" style="-webkit-tap-highlight-color:transparent;touch-action:manipulation">Sessions</button>
-                            <button id="mobile-pane-btn" class="mobile-action-btn" type="button" style="-webkit-tap-highlight-color:transparent;touch-action:manipulation">Panes</button>
+                            <button id="mobile-session-btn" class="mobile-action-btn" type="button" style="-webkit-tap-highlight-color:transparent;touch-action:manipulation" data-zh="会话">Sessions</button>
+                            <button id="mobile-pane-btn" class="mobile-action-btn" type="button" style="-webkit-tap-highlight-color:transparent;touch-action:manipulation" data-zh="窗格">Panes</button>
                         </div>
                     </div>
 
@@ -851,21 +859,21 @@
 
                     <div id="loading-overlay" class="overlay hidden">
                         <div class="dots"><span></span><span></span><span></span></div>
-                        <p id="loading-text">Opening terminal...</p>
+                        <p id="loading-text" data-zh="正在打开终端…">Opening terminal...</p>
                         <small id="loading-subtext"></small>
                     </div>
 
                     <div id="empty-state" class="empty-state hidden">
-                        <p>No sessions available</p>
-                        <small>Run <code>ttyx -r &lt;name&gt;</code> first, then refresh this page.</small>
+                        <p data-zh="没有可用的会话">No sessions available</p>
+                        <small><span class="en-only">Run <code>ttyx &lt;name&gt; -r</code> first, then refresh this page.</span><span class="zh-only">先运行 <code>ttyx &lt;name&gt; -r</code>，然后刷新本页。</span></small>
                     </div>
 
                     <div id="mobile-sheet" class="mobile-sheet hidden">
                         <div class="mobile-sheet-head">
-                            <button id="mobile-back-btn" class="mobile-back-btn" type="button">Back</button>
+                            <button id="mobile-back-btn" class="mobile-back-btn" type="button" data-zh="返回">Back</button>
                             <div class="mobile-sheet-copy">
-                                <h3 id="mobile-sheet-title">Select session</h3>
-                                <p id="mobile-sheet-subtitle">Choose a tmux session, then select a pane.</p>
+                                <h3 id="mobile-sheet-title" data-zh="选择会话">Select session</h3>
+                                <p id="mobile-sheet-subtitle" data-zh="选择 tmux 会话后，再选择一个窗格。">Choose a tmux session, then select a pane.</p>
                             </div>
                         </div>
                         <div id="mobile-sheet-body" class="mobile-sheet-body"></div>
@@ -878,6 +886,12 @@
     </div>
 
     <script>
+
+if(zh){
+  document.querySelectorAll('[data-zh]').forEach(el=>{el.textContent=el.dataset.zh});
+  document.querySelectorAll('[data-zh-label]').forEach(el=>el.setAttribute('aria-label',el.dataset.zhLabel));
+}
+        if(zh)document.getElementById('session-frame').title='终端会话';
         const STORAGE_KEYS = {
             desktopSession: 'cc-term.desktop.last-session.v2',
             mobileSession: 'cc-term.mobile.last-session.v2',
@@ -1085,22 +1099,22 @@
 
         function formatPaneLabel(pane) {
             const paneTitle = pane.pane_title || pane.pane_command || 'shell';
-            return `Pane ${pane.pane_index} · ${paneTitle}`;
+            return tr(`Pane ${pane.pane_index} · ${paneTitle}`,`窗格 ${pane.pane_index} · ${paneTitle}`);
         }
 
         function updateStatusCopy() {
             const count = state.sessions.length;
-            elements.statusPill.textContent = count ? `${count} sessions ready` : 'no sessions';
+            elements.statusPill.textContent = count ? tr(`${count} sessions ready`,`${count} 个会话就绪`) : tr('no sessions','没有会话');
             const desktopRemembered = getDesktopRememberedSession();
-            elements.memoryPill.textContent = desktopRemembered ? `Last session: ${desktopRemembered}` : 'Remembers last session';
+            elements.memoryPill.textContent = desktopRemembered ? tr(`Last session: ${desktopRemembered}`,`上次会话 · ${desktopRemembered}`) : tr('Remembers last session','记住上次会话');
         }
 
         function updateViewerCopy() {
             if (!state.activeName) {
-                elements.viewerTitle.textContent = 'Waiting';
-                elements.viewerSubtitle.textContent = 'Terminal view';
-                elements.mobileHeaderTitle.textContent = 'Select session';
-                elements.mobileHeaderSubtitle.textContent = 'Choose a session, then a pane';
+                elements.viewerTitle.textContent = tr('Waiting','等待连接');
+                elements.viewerSubtitle.textContent = tr('Terminal view','终端视图');
+                elements.mobileHeaderTitle.textContent = tr('Select session','选择会话');
+                elements.mobileHeaderSubtitle.textContent = tr('Choose a session, then a pane','先选择会话，再选择窗格');
                 document.title = 'ttyx';
                 return;
             }
@@ -1108,10 +1122,10 @@
             if (state.activePane) {
                 const paneText = formatPaneLabel(state.activePane);
                 elements.viewerTitle.textContent = `${state.activeName} · ${paneText}`;
-                elements.viewerSubtitle.textContent = `Pane ${state.activePane.pane_index} focused`;
+                elements.viewerSubtitle.textContent = tr(`Pane ${state.activePane.pane_index} focused`,`已选中窗格 ${state.activePane.pane_index}`);
                 elements.mobileHeaderTitle.textContent = state.activeName;
                 elements.mobileHeaderSubtitle.textContent = paneText;
-                document.title = `${state.activeName} · pane ${state.activePane.pane_index} · ttyx`;
+                document.title = tr(`${state.activeName} · pane ${state.activePane.pane_index} · ttyx`,`${state.activeName} · 窗格 ${state.activePane.pane_index} · ttyx`);
                 return;
             }
 
@@ -1120,7 +1134,7 @@
             elements.viewerTitle.textContent = state.activeName;
             elements.viewerSubtitle.textContent = '';
             elements.mobileHeaderTitle.textContent = state.activeName;
-            elements.mobileHeaderSubtitle.textContent = 'Full session view';
+            elements.mobileHeaderSubtitle.textContent = tr('Full session view','完整会话');
             document.title = `${state.activeName} · ttyx`;
         }
 
@@ -1162,7 +1176,7 @@
                     if (!groups.has(key)) {
                         groups.set(key, {
                             window_index: String(pane.window_index),
-                            window_name: pane.window_name || `window ${pane.window_index}`,
+                            window_name: pane.window_name || tr(`window ${pane.window_index}`,`窗口 ${pane.window_index}`),
                             panes: [],
                         });
                     }
@@ -1177,12 +1191,12 @@
 
         function renderMobileSessions() {
             const remembered = getMobileRememberedSession();
-            elements.mobileSheetTitle.textContent = 'Select session';
-            elements.mobileSheetSubtitle.textContent = 'Choose a session, then pick a pane.';
-            elements.mobileBackButton.textContent = 'Close';
+            elements.mobileSheetTitle.textContent = tr('Select session','选择会话');
+            elements.mobileSheetSubtitle.textContent = tr('Choose a session, then pick a pane.','请选择会话，再选择窗格。');
+            elements.mobileBackButton.textContent = tr('Close','关闭');
 
             if (!state.sessions.length) {
-                elements.mobileSheetBody.innerHTML = '<div class="mobile-note">No sessions available. Run <code>ttyx -r &lt;name&gt;</code> first, then refresh.</div>';
+                elements.mobileSheetBody.innerHTML = tr('<div class="mobile-note">No sessions available. Run <code>ttyx &lt;name&gt; -r</code> first, then refresh.</div>','<div class="mobile-note">暂无可用会话。请先运行 <code>ttyx &lt;name&gt; -r</code>，再刷新页面。</div>');
                 return;
             }
 
@@ -1194,7 +1208,7 @@
                         return `
                             <button class="mobile-card" type="button" data-mobile-session="${escapeHtml(item.name)}">
                                 <strong>${nameDisplay}</strong>
-                                ${isRemembered ? '<span class="badge">Last used</span>' : ''}
+                                ${isRemembered ? tr('<span class="badge">Last used</span>','<span class="badge">上次使用</span>') : ''}
                             </button>
                         `;
                     }).join('')}
@@ -1212,12 +1226,12 @@
             const sessionName = state.mobile.selectedSession;
             const groups = groupedPanes(state.mobile.panes);
             const remembered = getMobileRememberedPane(sessionName);
-            elements.mobileSheetTitle.textContent = `${sessionName} · Select pane`;
-            elements.mobileSheetSubtitle.textContent = 'Choose a tmux pane to focus on.';
-            elements.mobileBackButton.textContent = 'Back';
+            elements.mobileSheetTitle.textContent = tr(`${sessionName} · Select pane`,`${sessionName} · 选择窗格`);
+            elements.mobileSheetSubtitle.textContent = tr('Choose a tmux pane to focus on.','选择要查看的 tmux 窗格。');
+            elements.mobileBackButton.textContent = tr('Back','返回');
 
             if (!groups.length) {
-                elements.mobileSheetBody.innerHTML = '<div class="mobile-note">No panes available for this session yet.</div>';
+                elements.mobileSheetBody.innerHTML = tr('<div class="mobile-note">No panes available for this session yet.</div>','<div class="mobile-note">当前会话暂时没有可用的窗格。</div>');
                 return;
             }
 
@@ -1226,8 +1240,8 @@
                     ${groups.map((group) => `
                         <section class="mobile-pane-group">
                             <div class="mobile-pane-group-head">
-                                <strong>Window ${escapeHtml(group.window_index)} · ${escapeHtml(group.window_name)}</strong>
-                                <span>${group.panes.length} panes</span>
+                                <strong>${tr('Window','窗口')} ${escapeHtml(group.window_index)} · ${escapeHtml(group.window_name)}</strong>
+                                <span>${group.panes.length} ${tr('panes','个窗格')}</span>
                             </div>
                             <div class="mobile-pane-items">
                                 ${group.panes.map((pane) => {
@@ -1237,7 +1251,7 @@
                                         <button class="mobile-pane-card${active ? ' active' : ''}" type="button" data-window="${escapeHtml(pane.window_index)}" data-pane="${escapeHtml(pane.pane_index)}">
                                             <strong>${escapeHtml(formatPaneLabel(pane))}</strong>
                                             <span>${escapeHtml(pane.window_name || '')}</span>
-                                            ${rememberedMatch ? '<span class="badge">Last opened</span>' : ''}
+                                            ${rememberedMatch ? tr('<span class="badge">Last opened</span>','<span class="badge">上次打开</span>') : ''}
                                         </button>
                                     `;
                                 }).join('')}
@@ -1296,7 +1310,7 @@
             elements.mobileTabbar.classList.remove('hidden');
             elements.mobileTabbar.innerHTML = groups.map((group) => {
                 const isActive = activeWin === String(group.window_index);
-                const label = group.window_name || `win ${group.window_index}`;
+                const label = group.window_name || tr(`win ${group.window_index}`,`窗口 ${group.window_index}`);
                 return `<button class="mobile-tab${isActive ? ' active' : ''}" type="button" data-tab-window="${escapeHtml(group.window_index)}">
                     <span class="tab-icon">${isActive ? '&#9632;' : '&#9633;'}</span>
                     <span class="tab-label">${escapeHtml(label)}</span>
@@ -1323,7 +1337,7 @@
 
             // Select first pane in the window
             const pane = windowPanes[0];
-            showLoading('Switching window...', '');
+            showLoading(tr('Switching window...','正在切换窗口…'), '');
             await postJson('/api/select-pane', {
                 session: sessionName,
                 window: String(windowIndex),
@@ -1342,7 +1356,7 @@
             const oldFrame = elements.frame;
             const newFrame = document.createElement('iframe');
             newFrame.id = 'session-frame';
-            newFrame.title = 'tmate session';
+            newFrame.title = tr('tmate session','终端会话');
             newFrame.referrerPolicy = 'no-referrer';
             newFrame.style.opacity = '0';
             newFrame.addEventListener('load', () => {
@@ -1409,9 +1423,9 @@
                 let authHeader = sessionStorage.getItem(authKey);
 
                 if (!authHeader) {
-                    const username = prompt(`Session "${name}" requires authentication\n\nUsername:`);
+                    const username = prompt(tr(`Session "${name}" requires authentication\n\nUsername:`,`会话「${name}」需要身份验证。\n\n用户名`));
                     if (!username) return;
-                    const password = prompt(`Password:`);
+                    const password = prompt(tr(`Password:`,`密码`));
                     if (!password) return;
                     authHeader = btoa(`${username}:${password}`);
                     sessionStorage.setItem(authKey, authHeader);
@@ -1426,7 +1440,7 @@
                     });
                     if (response.status === 401) {
                         sessionStorage.removeItem(authKey);
-                        alert('Authentication failed, please try again');
+                        alert(tr('Authentication failed, please try again','认证失败，请重试'));
                         return;
                     }
                 } catch (e) {
@@ -1445,7 +1459,7 @@
             await normalizeSession(item.name);
             await loadFrame(item, {
                 forceReload: options.forceReload !== false,
-                loadingText: 'Restoring tmux view...',
+                loadingText: tr('Restoring tmux view...','正在恢复 tmux 视图…'),
             });
         }
 
@@ -1453,7 +1467,7 @@
             state.mobile.selectedSession = name;
             state.mobile.stage = 'panes';
             rememberMobileSession(name);
-            showLoading('Loading panes...', '');
+            showLoading(tr('Loading panes...','正在加载窗格…'), '');
             try {
                 state.mobile.panes = await fetchJson(`/api/panes?session=${encodeURIComponent(name)}`);
             } catch (_) {
@@ -1475,7 +1489,7 @@
                 return;
             }
 
-            showLoading('Opening pane...', '');
+            showLoading(tr('Opening pane...','正在打开窗格…'), '');
             await postJson('/api/select-pane', {
                 session: sessionName,
                 window: String(windowIndex),
@@ -1495,7 +1509,7 @@
             renderMobileSheet();
             await loadFrame(item, {
                 forceReload: true,
-                loadingText: 'Entering pane view...',
+                loadingText: tr('Entering pane view...','正在进入窗格…'),
             });
         }
 
@@ -1521,7 +1535,7 @@
 
         async function loadSessions(options = {}) {
             if (!options.silent) {
-                elements.sessionSummary.textContent = 'Loading sessions...';
+                elements.sessionSummary.textContent = tr('Loading sessions...','正在加载会话…');
             }
 
             try {
@@ -1547,13 +1561,13 @@
                     renderMobileSheet();
                     _replaceFrame();
                     elements.frame.removeAttribute('data-current-url');
-                    elements.sessionSummary.textContent = 'No sessions registered';
+                    elements.sessionSummary.textContent = tr('No sessions registered','暂无已注册的会话');
                     setEmptyState(true);
                     hideLoading();
                     return;
                 }
 
-                elements.sessionSummary.textContent = `${items.length} sessions`;
+                elements.sessionSummary.textContent = tr(`${items.length} sessions`,`${items.length} 个会话`);
                 setEmptyState(false);
 
                 if (state.mode === 'desktop') {
@@ -1582,8 +1596,8 @@
                     renderMobileSheet();
                 }
             } catch (_) {
-                elements.sessionSummary.textContent = 'Failed to load sessions';
-                elements.statusPill.textContent = 'load failed';
+                elements.sessionSummary.textContent = tr('Failed to load sessions','加载会话失败');
+                elements.statusPill.textContent = tr('load failed','加载失败');
                 if (!state.sessions.length) {
                     setEmptyState(true);
                 }

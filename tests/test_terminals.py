@@ -108,7 +108,7 @@ class LiveCatalogTest(unittest.TestCase):
             calls.append(path)
             if path=="prices/"+source["LIVE_PRICE"]:
                 return dict(id=source["LIVE_PRICE"],product=source["LIVE_PRODUCT"],active=True,
-                            livemode=True,currency="cny",unit_amount=990,
+                            livemode=True,currency="usd",unit_amount=299,
                             recurring=dict(interval="month",interval_count=1,usage_type="licensed"))
             if path=="billing_portal/configurations":
                 return {"id":"bpc_example"}
@@ -127,7 +127,7 @@ class LiveCatalogTest(unittest.TestCase):
             calls.append(path)
             if path == "prices/" + source["LIVE_PRICE"]:
                 return dict(id=source["LIVE_PRICE"], product=source["LIVE_PRODUCT"], active=True,
-                            livemode=True, currency="cny", unit_amount=990,
+                            livemode=True, currency="usd", unit_amount=299,
                             recurring=dict(interval="month", interval_count=1, usage_type="licensed"))
             if path == "billing_portal/configurations":
                 return {"id":"bpc_example"}

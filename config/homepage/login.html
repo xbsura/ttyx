@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Sign in · ttyx</title>
+<script nonce="__NONCE__">
+const langPref=(()=>{const q=new URLSearchParams(location.search).get('lang');if(['zh','en','auto'].includes(q))return q;try{return localStorage.getItem('ttyx.language')}catch{return null}})();
+const zh=langPref==='zh'||(langPref!=='en'&&/^zh(?:[-_]|$)/i.test(navigator.language||navigator.languages?.[0]||'en'));
+document.documentElement.lang=zh?'zh-CN':'en';
+const tr=(en,cn)=>zh?cn:en;
+</script>
 <style nonce="__NONCE__">
 :root{--mint:#5fffd0;--text:#f1f4ff;--muted:#b1bad1;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
 *{box-sizing:border-box}
@@ -38,6 +44,8 @@ footer button:hover{color:var(--text)}
 #status{color:#ff9ecf;margin:14px 0 0;font-size:14px}
 #status:empty{display:none}
 .note{font-size:13px;margin:18px 0 0}
+
+html:lang(en) .zh-only,html:lang(zh) .en-only{display:none!important}
 </style>
 </head>
 <body>
@@ -45,48 +53,72 @@ footer button:hover{color:var(--text)}
 <header><b><i>▰▰<em>▰</em></i> ttyx</b>ttyd.ink</header>
 <article>
 <section id="pair">
-<small>01 / DEVICE PAIRING</small>
-<h1>Connect your Mac</h1>
-<p>Enter the eight digits shown in your terminal. Only approve a request you started yourself.</p>
+<small data-zh="01 / 设备配对">01 / DEVICE PAIRING</small>
+<h1 data-zh="连接你的 Mac">Connect your Mac</h1>
+<p data-zh="请输入终端显示的八位数字。只确认你本人发起的配对请求。">Enter the eight digits shown in your terminal. Only approve a request you started yourself.</p>
 <form id="pairForm">
-<label for="code">Pairing code</label>
+<label for="code" data-zh="配对码">Pairing code</label>
 <input id="code" autofocus inputmode="numeric" autocomplete="off" placeholder="0000 0000" maxlength="9" required>
-<button class="primary">Continue →</button>
+<button class="primary" data-zh="继续 →">Continue →</button>
 </form>
-<p class="note">The code expires in five minutes. Signing in won’t charge your card.</p>
+<p class="note" data-zh="配对码五分钟内有效。登录不会扣款。">The code expires in five minutes. Signing in won’t charge your card.</p>
 </section>
 <section id="choose" hidden>
-<small>02 / ACCOUNT</small>
-<h1>Sign in to ttyx</h1>
-<p>Authorize <code id="device"></code> to use your plan and manage billing.</p>
-<button id="signin" class="primary">Sign in with a passkey</button>
-<button id="register">Create a new passkey account</button>
-<button id="github" hidden>Continue with GitHub</button>
-<button id="google" hidden>Continue with Google</button>
-<button id="email" hidden>Continue with email</button>
-<p class="note">Already subscribed? Use your original sign-in method. A new passkey creates a separate account. Save it in a synced password manager for your other devices.</p>
+<small data-zh="02 / 账号">02 / ACCOUNT</small>
+<h1 data-zh="登录 ttyx">Sign in to ttyx</h1>
+<p><span data-zh="允许 ">Authorize </span><code id="device"></code><span data-zh=" 使用当前套餐并管理账单。"> to use your plan and manage billing.</span></p>
+<button id="signin" class="primary" data-zh="使用通行密钥登录">Sign in with a passkey</button>
+<button id="register" data-zh="用通行密钥创建账号">Create a new passkey account</button>
+<button id="github" hidden data-zh="使用 GitHub 登录">Continue with GitHub</button>
+<button id="google" hidden data-zh="使用 Google 登录">Continue with Google</button>
+<button id="email" hidden data-zh="使用邮箱登录">Continue with email</button>
+<p class="note" data-zh="已有订阅？请使用原来的登录方式。新建通行密钥会创建独立账号。建议将密钥存入可同步的密码管理器，方便在其他设备上登录。">Already subscribed? Use your original sign-in method. A new passkey creates a separate account. Save it in a synced password manager for your other devices.</p>
 </section>
 <section id="mail" hidden>
-<small>02 / EMAIL</small><h1>Verify your email</h1>
-<form id="mailForm"><label for="address">Email address</label><input id="address" type="email" autocomplete="email" required><button class="primary">Send code</button></form>
+<small data-zh="02 / 邮箱验证">02 / EMAIL</small><h1 data-zh="验证邮箱">Verify your email</h1>
+<form id="mailForm"><label for="address" data-zh="邮箱地址">Email address</label><input id="address" type="email" autocomplete="email" required><button class="primary" data-zh="发送验证码">Send code</button></form>
 </section>
 <section id="verify" hidden>
-<small>02 / EMAIL</small><h1>Check your inbox</h1>
-<form id="verifyForm"><label for="otp">Email code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required><button class="primary">Sign in</button></form>
+<small data-zh="02 / 邮箱验证">02 / EMAIL</small><h1 data-zh="查看收件箱">Check your inbox</h1>
+<form id="verifyForm"><label for="otp" data-zh="邮箱验证码">Email code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required><button class="primary" data-zh="登录">Sign in</button></form>
 </section>
 <section id="done" hidden>
-<small>✓ / APPROVED</small><h1>Return to your terminal</h1>
-<p>Your Mac can now finish signing in. If you ran <code>ttyx upgrade</code>, checkout will open automatically for a Free account.</p>
+<small data-zh="✓ / 已授权">✓ / APPROVED</small><h1 data-zh="返回终端">Return to your terminal</h1>
+<p><span class="en-only">Your Mac can now finish signing in. If you ran <code>ttyx upgrade</code>, checkout will open automatically for a Free account.</span><span class="zh-only">你的 Mac 将自动完成登录。如果你用免费账号执行了 <code>ttyx upgrade</code>，接下来会自动打开 Stripe 结账页。</span></p>
 </section>
 <section id="stopped" hidden>
-<small>TTYX / SIGN IN</small><h1>Start from your Mac</h1>
-<p>Run <code>ttyx login</code> or <code>ttyx upgrade</code> to open a new sign-in request.</p>
+<small data-zh="TTYX / 登录">TTYX / SIGN IN</small><h1 data-zh="在 Mac 上发起登录">Start from your Mac</h1>
+<p><span class="en-only">Run <code>ttyx login</code> or <code>ttyx upgrade</code> to open a new sign-in request.</span><span class="zh-only">运行 <code>ttyx login</code> 或 <code>ttyx upgrade</code> 重新发起登录。</span></p>
 </section>
 <div id="status" role="alert"></div>
 </article>
-<footer><span>Terminal Session Manager</span><button id="deny" hidden>Cancel sign-in</button></footer>
+<footer><span data-zh="AI Agent 终端会话管理器">Terminal Session Manager</span><button id="deny" hidden data-zh="取消登录">Cancel sign-in</button></footer>
 </main>
 <script nonce="__NONCE__">
+if(zh){
+  document.querySelectorAll('[data-zh]').forEach(el=>{el.textContent=el.dataset.zh});
+  document.querySelectorAll('[data-zh-label]').forEach(el=>el.setAttribute('aria-label',el.dataset.zhLabel));
+}
+if(zh)document.title='登录 · ttyx'
+const messages={
+  "Provider did not verify this account.": "第三方未能验证此账号。",
+  "Too many attempts. Try again later.": "尝试次数过多，请稍后再试。",
+  "Sign-in is busy. Try again later.": "登录服务繁忙，请稍后再试。",
+  "Sign-in expired or cancelled. Start again from ttyx.": "登录已超时或取消，请在终端重新发起。",
+  "Start a new sign-in from ttyx.": "请在 ttyx 中重新发起登录。",
+  "Check the code in your terminal.": "配对码不正确，请核对终端里的八位数字。",
+  "Check your pairing code.": "请核对配对码。",
+  "Could not verify this passkey. Try again.": "无法验证通行密钥，请重试。",
+  "Invalid authorization response.": "授权响应无效，请重新登录。",
+  "Enter a valid email address.": "请输入有效的邮箱地址。",
+  "Check your email code.": "请检查邮箱验证码。",
+  "Unsupported sign-in method.": "暂不支持这种登录方式。",
+  "Sign-in already completed or cancelled.": "登录已经完成或取消。",
+  "This passkey is already in use.": "此通行密钥已绑定账号，请直接登录。",
+  "Unknown passkey. Use your original passkey or create an account.": "无法识别此通行密钥，请使用原来的密钥或创建账号。",
+  "Invalid sign-in request. Please try again.": "登录请求无效，请重试。",
+  "Sign-in failed. Please retry.": "登录失败，请重试。"
+}
 const $=id=>document.getElementById(id)
 let ticket=location.hash.slice(1), browser=''
 const params=new URLSearchParams(location.search)
@@ -98,9 +130,9 @@ function step(id){
   $('status').textContent=''
 }
 async function api(action,fields={}){
-  const r=await fetch('/api/auth/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket,browser,...fields})})
+  const r=await fetch('/api/auth/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket,browser,...fields})}).catch(()=>{throw new Error(tr('Check your connection and retry.','请检查网络连接后重试。'))})
   const data=await r.json()
-  if(!r.ok){if(r.status===410)step('stopped');throw new Error(data.error)}
+  if(!r.ok){if(r.status===410)step('stopped');throw new Error(zh?(messages[data.error]||'登录失败，请返回终端重试。'):data.error)}
   return data
 }
 function bind(id,fn,event='click'){
@@ -109,13 +141,13 @@ function bind(id,fn,event='click'){
     $('status').textContent=''
     for(const b of document.querySelectorAll('button'))b.disabled=true
     try{await fn()}catch(err){
-      $('status').textContent=err.name==='NotAllowedError'?'Passkey request cancelled. Try again when ready.':err.message
+      $('status').textContent=err.name==='NotAllowedError'?tr('Passkey request cancelled. Try again when ready.','已取消通行密钥请求。准备好后可重试。'):err.message
     }finally{for(const b of document.querySelectorAll('button'))b.disabled=false}
   })
 }
 bind('pairForm',async()=>{
   const code=$('code').value.replace(/\s/g,'')
-  if(!/^\d{8}$/.test(code))throw new Error('Enter all eight digits.')
+  if(!/^\d{8}$/.test(code))throw new Error(tr('Enter all eight digits.','请输入完整的八位数字。'))
   const r=await api('pair',{code})
   browser=r.browser
   $('device').textContent=r.name
@@ -125,7 +157,7 @@ bind('pairForm',async()=>{
 const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0))
 const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
 async function passkey(create){
-  if(!window.PublicKeyCredential)throw new Error('Use a browser that supports passkeys.')
+  if(!window.PublicKeyCredential)throw new Error(tr('Use a browser that supports passkeys.','请使用支持通行密钥的浏览器。'))
   const opts=await api(create?'register':'signin')
   opts.challenge=decode(opts.challenge)
   if(create)opts.user.id=decode(opts.user.id)

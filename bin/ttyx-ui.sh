@@ -51,7 +51,7 @@ tx_item() {
 }
 
 tx_logo() {
-    if [[ "$tx_interactive" != true ]] || (( tx_cols < 53 )); then
+    if [[ "$tx_interactive" != true ]] || (( tx_cols < 68 )); then
         tx_header "INSTALL  ·  macOS"
         return
     fi
@@ -59,7 +59,7 @@ tx_logo() {
     printf '\n'
     printf '  %s█████ █████ ██  ██ %s██  ██%s\n' "$m" "$p" "$r"
     printf '  %s  █     █    ████  %s ████ %s    %sTTYX%s  %s/  SETUP%s\n' "$m" "$p" "$r" "$tx_bold" "$r" "$tx_muted" "$r"
-    printf '  %s  █     █     ██   %s  ██  %s    Terminal Session Manager\n' "$m" "$p" "$r"
+    printf '  %s  █     █     ██   %s  ██  %s    Terminal Session Manager for AI Agents\n' "$m" "$p" "$r"
     printf '  %s  █     █     ██   %s ████ %s    %smacOS  ·  %s%s\n' "$v" "$p" "$r" "$tx_muted" "$(uname -m)" "$r"
     printf '  %s  █     █     ██   %s██  ██%s\n' "$v" "$p" "$r"
 }

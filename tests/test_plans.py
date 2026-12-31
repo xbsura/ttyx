@@ -19,7 +19,7 @@ import ttyx_plan as client
 
 ENV = {"TTYX_STRIPE_KEY":"rk_test_fixture", "TTYX_STRIPE_WEBHOOK_SECRET":"whsec_fixture",
        "TTYX_STRIPE_PRICE":"price_fixture", "TTYX_STRIPE_MODE":"test", "TTYX_HOSTED":"1"}
-PRICE = {"id":"price_fixture", "livemode":False, "currency":"cny", "unit_amount":990,
+PRICE = {"id":"price_fixture", "livemode":False, "currency":"usd", "unit_amount":299,
          "active":True, "recurring":{"interval":"month", "interval_count":1,"usage_type":"licensed"}}
 
 
@@ -50,17 +50,21 @@ class PlansTest(unittest.TestCase):
         if path.startswith("subscriptions?"):
             return {"data":self.items}
         if path=="billing_portal/sessions":
+            self.assertEqual(fields["locale"], "auto")
             self.assertEqual(fields["customer"],"cus_example")
             return {"url":"https://billing.stripe.com/example"}
         if path=="checkout/sessions":
             self.assertEqual(fields["mode"],"subscription")
+            self.assertEqual(fields["locale"],"auto")
             self.assertEqual(fields["line_items[0][price]"],PRICE["id"])
             self.assertEqual(fields["line_items[0][quantity]"],1)
             self.assertNotIn(self.owner,str(fields))
             self.checkouts.append(idem)
-        elif path!="checkout/sessions/cs_example":
+        elif path!="checkout/sessions/cs_example?expand[]=line_items":
             self.fail(path)
-        return {"id":"cs_example","url":"https://checkout.stripe.com/example","status":"open"}
+        return {"id":"cs_example","url":"https://checkout.stripe.com/example","status":"open",
+                "mode":"subscription","customer":"cus_example",
+                "line_items":{"data":[{"quantity":1,"price":dict(PRICE)}]}}
 
     def signed(self, event_id, event_type="invoice.paid", offset=0):
         raw = json.dumps({"id":event_id,"livemode":False,"type":event_type,
@@ -102,6 +106,21 @@ class PlansTest(unittest.TestCase):
                 self.server._register(dict(bad,name="work"))
         self.server._register(dict(self.args,name="work",password="pass",username="user"))
         self.assertNotIn("password",self.server._tmate_payloads(self.owner)[0])
+
+    def test_price_change_does_not_reuse_stale_checkout(self):
+        original = self.store.execute("checkout", self.owner)
+        self.assertEqual(original["offer"], {"currency":"usd","amount":299,"interval":"month"})
+        def previous(path, *args):
+            res = self.stripe(path, *args)
+            if path.startswith("checkout/sessions/"):
+                res["line_items"]["data"][0]["price"]["id"] = "price_old"
+                res["url"] = "https://checkout.stripe.com/expired-price"
+            return res
+        self.store.api = previous
+        self.assertEqual(self.store.execute("checkout", self.owner)["url"], original["url"])
+        self.assertEqual(len(set(self.checkouts)), 2)
+        self.assertFalse(self.store.valid_price(dict(PRICE, currency="eur")))
+        self.assertFalse(self.store.valid_price(dict(PRICE, unit_amount=300)))
 
     def test_checkout_and_expiry(self):
         first = self.store.execute("checkout",self.owner)

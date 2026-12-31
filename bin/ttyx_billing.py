@@ -13,7 +13,10 @@ from urllib.request import Request, urlopen
 
 FREE = 5
 PRO = 99
-MONTHLY_FEN = 990
+MONTHLY_CENTS = 299
+CURRENCY = "usd"
+SUBSCRIPTION_NAME = "TTYX Subscription"
+OFFER = {"currency": CURRENCY, "amount": MONTHLY_CENTS, "interval": "month"}
 EVENTS = (
     "checkout.session.completed", "customer.subscription.created",
     "customer.subscription.updated", "customer.subscription.deleted",
@@ -93,8 +96,8 @@ class Billing:
 
     def valid_price(self, price):
         recurring = price.get("recurring") or {}
-        return (price.get("id") == self.price and price.get("currency") == "cny" and
-                price.get("unit_amount") == MONTHLY_FEN and recurring.get("interval") == "month"
+        return (price.get("id") == self.price and price.get("currency") == CURRENCY and
+                price.get("unit_amount") == MONTHLY_CENTS and recurring.get("interval") == "month"
                 and recurring.get("interval_count") == 1 and recurring.get("usage_type") == "licensed")
 
     def api(self, *args):
@@ -139,14 +142,14 @@ class Billing:
     def checkout(self, owner):
         price = self.api("prices/" + self.price)
         if not price.get("active") or not self.valid_price(price) or price.get("livemode") is not (self.mode == "live"):
-            raise BillingError(503, "Stripe price must be CNY 9.90 per month.")
+            raise BillingError(503, "Stripe price must be USD 2.99 per month.")
         with self.connect() as db:
             db.execute("INSERT OR IGNORE INTO accounts(owner,nonce) VALUES(?,?)", (owner,secrets.token_hex(16)))
             db.commit()
             row = db.execute("SELECT * FROM accounts WHERE owner=?", (owner,)).fetchone()
             customer, nonce = row["customer"], row["nonce"]
             if not customer:
-                customer = self.api("customers", {"description":"ttyx subscription"}, "ttyx-customer-"+nonce)["id"]
+                customer = self.api("customers", {"description":SUBSCRIPTION_NAME}, "ttyx-customer-"+nonce)["id"]
                 db.execute("UPDATE accounts SET customer=? WHERE owner=?", (customer,owner))
                 db.commit()
             end, subscribed = self.subscriptions(customer)
@@ -155,18 +158,21 @@ class Billing:
             if subscribed:
                 raise BillingError(409, "A subscription already exists. Run ttyx billing to manage it.")
             if row["checkout"]:
-                previous = self.api("checkout/sessions/" + row["checkout"])
-                if previous["status"] == "open":
+                previous = self.api("checkout/sessions/" + row["checkout"] + "?expand[]=line_items")
+                items = previous.get("line_items", {}).get("data", [])
+                if (previous["status"] == "open" and previous.get("customer") == customer
+                        and previous.get("mode") == "subscription" and len(items) == 1
+                        and items[0].get("quantity") == 1 and self.valid_price(items[0].get("price") or {})):
                     return previous
                 nonce = secrets.token_hex(16)
                 db.execute("UPDATE accounts SET nonce=?, checkout=NULL WHERE owner=?", (nonce,owner))
                 db.commit()
             checkout = self.api("checkout/sessions", {
-                "mode":"subscription", "customer":customer,
+                "mode":"subscription", "customer":customer, "locale":"auto",
                 "line_items[0][price]":self.price, "line_items[0][quantity]":1,
                 "success_url":self.origin+"/?checkout=return#pricing",
                 "cancel_url":self.origin+"/?checkout=cancel#pricing",
-            }, "ttyx-checkout-"+nonce)
+            }, "ttyx-checkout-"+self.price+"-"+nonce)
             db.execute("UPDATE accounts SET checkout=? WHERE owner=?", (checkout["id"],owner))
             return checkout
 
@@ -175,7 +181,7 @@ class Billing:
             row = db.execute("SELECT customer FROM accounts WHERE owner=?", (owner,)).fetchone()
         if not row or not row[0]:
             raise BillingError(404, "No Stripe customer yet. Run ttyx upgrade first.")
-        args = {"customer":row[0], "return_url":self.origin+"/#pricing"}
+        args = {"customer":row[0], "return_url":self.origin+"/#pricing", "locale":"auto"}
         if self.portal_config:
             args["configuration"] = self.portal_config
         return self.api("billing_portal/sessions", args)
@@ -191,4 +197,7 @@ class Billing:
             url = urlparse(obj["url"])
             if url.scheme != "https" or url.hostname not in ("checkout.stripe.com", "billing.stripe.com"):
                 raise BillingError(502, "Unexpected Stripe URL.")
-            return {"url":obj["url"], "billing":self.mode}
+            result = {"url":obj["url"],"billing":self.mode}
+            if action == "checkout":
+                result["offer"] = OFFER
+            return result

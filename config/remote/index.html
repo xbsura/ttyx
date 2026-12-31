@@ -7,6 +7,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>ttyx</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css">
+<script>
+const langPref=(()=>{const q=new URLSearchParams(location.search).get('lang');if(['zh','en','auto'].includes(q))return q;try{return localStorage.getItem('ttyx.language')}catch{return null}})();
+const zh=langPref==='zh'||(langPref!=='en'&&/^zh(?:[-_]|$)/i.test(navigator.language||navigator.languages?.[0]||'en'));
+document.documentElement.lang=zh?'zh-CN':'en';
+const tr=(en,cn)=>zh?cn:en;
+</script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{height:100%;overflow:hidden;background:#1a1a2e;color:#e0e0e0;font-family:-apple-system,system-ui,sans-serif;touch-action:manipulation}
@@ -60,19 +66,21 @@ html,body{height:100%;overflow:hidden;background:#1a1a2e;color:#e0e0e0;font-fami
 #wintabs::-webkit-scrollbar{display:none}
 .wintab{padding:3px 10px;font-size:12px;border-radius:3px;cursor:pointer;white-space:nowrap;background:transparent;color:#6a6a8a;user-select:none;-webkit-tap-highlight-color:transparent}
 .wintab.active{color:#5b9bd5;font-weight:600}
+
+html:lang(en) .zh-only,html:lang(zh) .en-only{display:none!important}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="topbar">
-    <div class="tab active" id="btn-sessions" onclick="toggleSessions()">Sessions</div>
+    <div class="tab active" id="btn-sessions" onclick="toggleSessions()" data-zh="会话">Sessions</div>
     <div id="wintabs"></div>
-    <div id="status"><span class="dot off" id="dot"></span><span id="status-text">connecting...</span></div>
+    <div id="status"><span class="dot off" id="dot"></span><span id="status-text" data-zh="正在连接…">connecting...</span></div>
   </div>
 
   <div id="session-panel">
-    <h2>Select a session</h2>
-    <div id="session-list"><div class="session-card" onclick="connectSession('')"><div class="name">New Shell</div><div class="meta">Start a new bash session</div></div></div>
+    <h2 data-zh="选择会话">Select a session</h2>
+    <div id="session-list"><div class="session-card" onclick="connectSession('')"><div class="name" data-zh="新建命令行">New Shell</div><div class="meta" data-zh="开启新的 Bash 会话">${tr('Start a new bash session','开启新的 Bash 会话')}</div></div></div>
   </div>
 
   <div id="terminal-wrap">
@@ -99,10 +107,16 @@ html,body{height:100%;overflow:hidden;background:#1a1a2e;color:#e0e0e0;font-fami
   </div>
 
   <div id="tip" onclick="this.style.display='none'">
-    Mobile tip: use <span>WeChat voice input</span> for faster text entry. Tap to dismiss.
+    <span class="en-only">Mobile tip: use <span>WeChat voice input</span> for faster text entry. Tap to dismiss.</span><span class="zh-only">手机上可以使用语音输入。轻触关闭提示。</span>
   </div>
 </div>
 
+<script>
+if(zh){
+  document.querySelectorAll('[data-zh]').forEach(el=>{el.textContent=el.dataset.zh});
+  document.querySelectorAll('[data-zh-label]').forEach(el=>el.setAttribute('aria-label',el.dataset.zhLabel));
+}
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-web-links@0.11.0/lib/addon-web-links.min.js"></script>
@@ -193,7 +207,7 @@ html,body{height:100%;overflow:hidden;background:#1a1a2e;color:#e0e0e0;font-fami
     ws.onclose = function() {
       connected = false;
       document.getElementById('dot').className = 'dot off';
-      document.getElementById('status-text').textContent = 'disconnected';
+      document.getElementById('status-text').textContent = tr('disconnected','已断开');
       stopWindowPoll();
       // Show session panel on disconnect
       setTimeout(() => {
@@ -294,9 +308,9 @@ html,body{height:100%;overflow:hidden;background:#1a1a2e;color:#e0e0e0;font-fami
   };
 
   window.connectProtectedSession = function(name, proxyPath) {
-    const username = prompt(`Session "${name}" is protected.\n\nUsername:`);
+    const username = prompt(tr(`Session "${name}" is protected.\n\nUsername:`,`会话「${name}」需要身份验证。\n\n用户名`));
     if (!username) return;
-    const password = prompt(`Password:`);
+    const password = prompt(tr(`Password:`,`密码`));
     if (!password) return;
 
     // Store credentials for this session
@@ -312,16 +326,16 @@ html,body{height:100%;overflow:hidden;background:#1a1a2e;color:#e0e0e0;font-fami
       .then(sessions => {
         const list = document.getElementById('session-list');
         let html = `<div class="session-card" onclick="connectSession('')">
-          <div class="name">+ New Shell</div>
-          <div class="meta">Start a new bash session</div>
+          <div class="name">+ ${tr('New Shell','新建命令行')}</div>
+          <div class="meta">${tr('Start a new bash session','开启新的 Bash 会话')}</div>
         </div>`;
         sessions.forEach(s => {
-          const badge = s.attached > 0 ? ' (attached)' : '';
+          const badge = s.attached > 0 ? tr(' (attached)','（已连接）') : '';
           const nameDisplay = s.protected ? '🔒 ' + s.name : s.name;
           const onclick = s.protected ? `connectProtectedSession('${s.name}', '${s.proxy_path}')` : `connectSession('${s.name}', '${s.proxy_path}')`;
           html += `<div class="session-card" onclick="${onclick}">
             <div class="name">${nameDisplay}${badge}</div>
-            <div class="meta">${s.windows} window(s)</div>
+            <div class="meta">${s.windows} ${tr('window(s)','个窗口')}</div>
           </div>`;
         });
         list.innerHTML = html;

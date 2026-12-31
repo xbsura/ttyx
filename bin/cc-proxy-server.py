@@ -27,7 +27,7 @@ import time
 from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ttyx_billing import Billing, BillingError, FREE
+from ttyx_billing import Billing, BillingError, FREE, OFFER
 from ttyx_auth import Accounts
 
 WS_MAGIC = b"258EAFA5-E914-47DA-95CA-5AB9141CE108"
@@ -817,6 +817,8 @@ echo ""
                                   "mapped":len(self._mapping_names(owner))}
                 elif not user:
                     raise BillingError(401, "Sign in with ttyx login first.")
+                elif action == "checkout" and data.get("offer") != OFFER:
+                    raise BillingError(409, "Pricing changed. Update ttyx at https://ttyd.ink/install before checkout.")
                 else:
                     result = await asyncio.to_thread(self.billing.execute, action, user["uid"])
             else:

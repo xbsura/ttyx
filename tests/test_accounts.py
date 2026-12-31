@@ -65,6 +65,7 @@ class AccountsTest(unittest.TestCase):
             result = self.login()
             identity = dict(self.pair,session=result["session"])
             self.assertEqual(self.request("checkout", dict(self.second,session=result["session"]))[0],401)
+            self.assertEqual(self.request("checkout",identity)[0],409)
             self.accounts.handle("logout",identity,"one")
             self.assertEqual(self.request("checkout",identity)[0],401)
             execute.assert_not_called()
@@ -150,16 +151,26 @@ class AccountCliTest(unittest.TestCase):
                 {"status":"pending"},
                 {"status":"approved","session":"user-token","display":"Alice"},
                 {"signed_in":True,"display":"Alice","mapped":0,"plan":"Free","limit":5},
-                {"billing":"test","url":"https://checkout.stripe.com/test"},
+                {"billing":"test","url":"https://checkout.stripe.com/test","offer":cli.OFFER},
             ]
             cli.start_billing(True)
             self.assertEqual([call.args[0] for call in relay.call_args_list],
                              ["/api/agg/new","/api/auth/start","/api/auth/poll","/api/auth/poll",
                               "/api/billing/plan","/api/billing/checkout"])
             self.assertEqual(relay.call_args.args[1]["session"], "user-token")
+            self.assertEqual(relay.call_args.args[1]["offer"], dict(currency="usd",amount=299,interval="month"))
             self.assertEqual(launch.call_count, 2)
             self.assertEqual((Path(tmp)/"account.json").stat().st_mode & 0o777,0o600)
             self.assertNotIn("user-token",(Path(tmp)/"agg_credentials.json").read_text())
+
+    def test_incorrect_offer_does_not_open_stripe(self):
+        with patch.object(cli, "authenticated", return_value={"session":"valid"}), \
+             patch.object(cli, "plan", return_value=dict(plan="Free", signed_in=True)), \
+             patch.object(cli, "relay", return_value=dict(offer={}, url="https://checkout.stripe.com/demo")), \
+             patch.object(cli.subprocess, "run") as launch:
+            with self.assertRaisesRegex(RuntimeError, "monthly price"):
+                cli.start_billing(True)
+            launch.assert_not_called()
 
     def test_no_checkout_on_cancel_or_pro(self):
         with patch.object(cli,"authenticated",return_value=None), patch.object(cli,"relay") as call, \

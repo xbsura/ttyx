@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
-from ttyx_billing import stripe_request, BillingError, MONTHLY_FEN, EVENTS
+from ttyx_billing import stripe_request, BillingError, MONTHLY_CENTS, CURRENCY, SUBSCRIPTION_NAME, EVENTS
 
 
 # Use the operator's existing catalog. Never create a second live product.
@@ -27,28 +27,28 @@ def provision(mode, setup_key, runtime_key, webhook_secret=None):
         raise ValueError("Invalid webhook signing secret.")
     base = "https://ttyd.ink"
     def create(resource, fields):
-        return stripe_request(setup_key, resource, fields, "ttyx-v1-"+mode+"-"+resource.replace("/", "-"))
+        return stripe_request(setup_key, resource, fields, "ttyx-usd299-"+mode+"-"+resource.replace("/", "-"))
 
     if mode == "live":
         if not re.fullmatch(r"price_[a-zA-Z0-9_]+", LIVE_PRICE) or not re.fullmatch(r"prod_[a-zA-Z0-9_]+", LIVE_PRODUCT):
             raise ValueError("Set TTYX_STRIPE_PRODUCT and TTYX_STRIPE_PRICE to existing live IDs.")
         price = stripe_request(setup_key, "prices/" + LIVE_PRICE)
         if price["product"] != LIVE_PRODUCT or price["id"] != LIVE_PRICE:
-            raise ValueError("Expected the configured ttyx Pro price.")
+            raise ValueError("Expected the configured TTYX Subscription price.")
     else:
         price = create("prices", {
-            "unit_amount": MONTHLY_FEN, "currency":"cny", "recurring[interval]":"month",
-            "product_data[name]":"ttyx Pro", "lookup_key":"ttyx_pro_monthly_cny_990",
+            "unit_amount": MONTHLY_CENTS, "currency":CURRENCY, "recurring[interval]":"month",
+            "product_data[name]":SUBSCRIPTION_NAME, "lookup_key":"ttyx_pro_monthly_usd_299",
         })
     checked = stripe_request(runtime_key, "prices/" + price["id"])
     recurring = checked.get("recurring") or {}
     if (not checked.get("active") or checked["livemode"] != (mode=="live")
-            or checked["unit_amount"] != MONTHLY_FEN or checked["currency"] != "cny"
+            or checked["unit_amount"] != MONTHLY_CENTS or checked["currency"] != CURRENCY
             or recurring.get("interval") != "month" or recurring.get("interval_count") != 1
             or recurring.get("usage_type") != "licensed"):
-        raise ValueError("Expected an active CNY 9.90 monthly subscription.")
+        raise ValueError("Expected an active USD 2.99 monthly subscription.")
     portal = create("billing_portal/configurations", {
-        "business_profile[headline]":"Manage ttyx Pro",
+        "business_profile[headline]":"Manage your TTYX Subscription",
         "features[invoice_history][enabled]":"true",
         "features[payment_method_update][enabled]":"true",
         "features[subscription_cancel][enabled]":"true",
@@ -57,7 +57,7 @@ def provision(mode, setup_key, runtime_key, webhook_secret=None):
     })
     endpoint = {"secret":webhook_secret} if webhook_secret else create("webhook_endpoints", {
         "url":base+"/api/billing/webhook", "enabled_events[]":list(EVENTS),
-        "description":"ttyx Pro subscription events", "api_version":"2025-03-31.basil",
+        "description":"TTYX Subscription events", "api_version":"2025-03-31.basil",
     })
     return {"TTYX_STRIPE_MODE":mode,"TTYX_STRIPE_KEY":runtime_key,
             "TTYX_STRIPE_WEBHOOK_SECRET":endpoint["secret"],"TTYX_STRIPE_PRICE":price["id"],
@@ -86,8 +86,8 @@ if __name__ == "__main__":
         LIVE_PRICE = LIVE_PRICE or input("Existing Stripe price ID (price_...): ").strip()
     try:
         if args.existing_webhook:
-            restricted = getpass.getpass("ttyx Pro live restricted key (hidden): ").strip()
-            webhook = getpass.getpass("ttyx Pro webhook signing secret (hidden): ").strip()
+            restricted = getpass.getpass("TTYX Subscription live restricted key (hidden): ").strip()
+            webhook = getpass.getpass("TTYX Subscription webhook signing secret (hidden): ").strip()
             config = provision("live", restricted, restricted, webhook)
         else:
             config = provision(args.mode, getpass.getpass("Stripe setup key (never saved): "),

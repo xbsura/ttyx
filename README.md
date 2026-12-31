@@ -1,14 +1,18 @@
-# ttyx · Terminal Session Manager for macOS
+# ttyx · Terminal Session Manager for AI Agents
 
-[Website](https://ttyd.ink/) · [Documentation](https://ttyd.ink/docs) · [Install](#install-on-macos) · [Self-host a relay](#self-host-a-relay)
+[Website](https://ttyd.ink/) · [Documentation](https://ttyd.ink/docs) · [中文说明](README.zh-CN.md) · [Install](#install) · [Self-host a relay](#self-host-a-relay)
 
-Start a build on your Mac, close the terminal window, then check the same running session from your phone. **ttyx** keeps the shell and its processes in tmux on your Mac. When you enable remote access, ttyd streams that session to a browser through an outbound tunnel.
+**Check on your AI agents from anywhere.** Start a task with Codex, Claude Code or another terminal agent. When you step away, open the same session on your phone to read live output, answer a prompt or take over the terminal.
 
-[![The ttyx website with the macOS installation command and supported terminals](assets/ttyx-homepage.png)](https://ttyd.ink/)
+ttyx keeps the agent running in tmux on your host. Enable remote access for a session and ttyd streams it to a browser through an outbound tunnel. The web interface follows your browser language, with English and Chinese available in the language menu.
 
-## Install on macOS
+[![ttyx homepage showing remote access to AI agents and the installation command](assets/ttyx-homepage.png)](https://ttyd.ink/)
 
-On an Apple Silicon or Intel Mac, run the [official installer](https://ttyd.ink/install) in your terminal.
+## Install
+
+The host app currently supports **macOS only** (Apple Silicon and Intel). You can view and control a session from a modern browser on your phone, tablet or computer.
+
+Run the [official installer](https://ttyd.ink/install) on the host.
 
 ```bash
 curl -fsSL https://ttyd.ink/install | bash
@@ -45,9 +49,9 @@ Upgrading from `cc-term` keeps the old command available and migrates `~/.cc-ter
 
 ## Remote access with ttyd.ink
 
-[ttyd.ink](https://ttyd.ink/) hosts the relay, browser session list, [Mac installer](https://ttyd.ink/install) and [user guide](https://ttyd.ink/docs). The Mac initiates the connection, so you can reach it from another network without forwarding a port on your router. Keep the Mac awake and connected.
+[ttyd.ink](https://ttyd.ink/) hosts the relay, browser session list, [Mac installer](https://ttyd.ink/install) and [user guide](https://ttyd.ink/docs). The Mac initiates the connection, so you can reach it from another network without forwarding a port on your router.
 
-After `ttyx work -r`, open the **session URL** to go straight to `work`, or the **aggregate URL** to switch between remote sessions. Inside a session with remote access enabled, run `ttyx -r` to display the existing links again. Re-running `ttyx work -r` replaces the session link and disconnects its viewers. **Outside tmux, bare `ttyx -r` enables remote access for all non-private sessions.**
+Keep the host awake while your agent works. After `ttyx work -r`, open the **session URL** to go straight to `work`, or the **aggregate URL** to switch between remote sessions. Inside a session with remote access enabled, run `ttyx -r` to display the existing links again. Re-running `ttyx work -r` replaces the session link and disconnects its viewers. **Outside tmux, bare `ttyx -r` enables remote access for all non-private sessions.**
 
 > [!WARNING]
 > Treat both URLs like passwords. A viewer can type commands as your local user. Keep links out of screenshots, issue reports and shared logs. [Remote access settings](https://ttyd.ink/docs#remote) cover additional password protection. Run `ttyx -server -stop` on the Mac to stop remote access to all its sessions without ending the local sessions.
@@ -60,10 +64,10 @@ After `ttyx work -r`, open the **session URL** to go straight to `work`, or the 
 
 | [Plan](https://ttyd.ink/docs#plans) | Monthly price | Local sessions per Mac | Remote access |
 | --- | ---: | ---: | ---: |
-| Free | ¥0 | 99 | 5 sessions |
-| Pro | ¥9.90 CNY | 99 | 99 sessions |
+| Free | US$0 | 99 | 5 sessions |
+| Pro | US$2.99 | 99 | 99 sessions |
 
-Both plans support up to **99 local sessions per Mac**, even offline. Free works without signing in. You can enable remote access for up to **5 sessions on Free** or **99 on Pro**. Signed-in Macs share the account’s remote access limit. Opening the same session in another browser uses no extra slot.
+Both plans support up to **99 local sessions per Mac**, even offline. Free works without signing in. Pro is billed monthly in US dollars as **TTYX Subscription** and renews until canceled. You can enable remote access for up to **5 sessions on Free** or **99 on Pro**. Signed-in Macs share the account’s remote access limit. Opening the same session in another browser uses no extra slot.
 
 - `ttyx plan` shows the account and both limits. For example, `Local sessions 8/99 · Remote access 2/5` means two sessions have remote access enabled.
 - `ttyx upgrade` opens [browser sign-in](https://ttyd.ink/docs#account) if needed, then Stripe Checkout. Use the same passkey to restore Pro on another Mac.

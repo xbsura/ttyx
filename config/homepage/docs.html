@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Docs — ttyx</title>
+<script>
+const langPref=(()=>{const q=new URLSearchParams(location.search).get('lang');if(['zh','en','auto'].includes(q))return q;try{return localStorage.getItem('ttyx.language')}catch{return null}})();
+const zh=langPref==='zh'||(langPref!=='en'&&/^zh(?:[-_]|$)/i.test(navigator.language||navigator.languages?.[0]||'en'));
+document.documentElement.lang=zh?'zh-CN':'en';
+const tr=(en,cn)=>zh?cn:en;
+</script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@400;700&display=swap');
 *{margin:0;padding:0;box-sizing:border-box}
@@ -100,6 +106,20 @@ footer a{color:var(--accent);text-decoration:none}
   .sidebar{display:none}
   .docs-wrap{padding:68px 16px 40px}
 }
+
+html:lang(en) .zh-only,html:lang(zh) .en-only{display:none!important}
+#lang-switch{font:12px var(--mono);color:#dfe1f4;background:#141124;border:1px solid #474058;border-radius:6px;padding:8px;max-width:102px;cursor:pointer}
+#lang-switch:focus-visible{outline:2px solid #63ffcf;outline-offset:3px}
+html:lang(zh) body{font-family:Space,"PingFang SC","Microsoft YaHei",sans-serif}
+html:lang(zh) h1,html:lang(zh) h2{letter-spacing:-.04em;line-height:1.15}
+html:lang(zh) .content :is(h1,h2),html:lang(zh) .sidebar .group{font-family:system-ui,sans-serif}
+html:lang(zh) .content h2{font-size:20px}
+html:lang(zh) .content h1{font-size:28px}
+html:lang(zh) .content p,html:lang(zh) .content li{line-height:1.9;font-size:15px}
+.content :is(h2,h3){scroll-margin-top:66px}
+.content :is(p,td,li,div){overflow-wrap:anywhere}
+.nav-links{align-items:center}
+@media(max-width:540px){nav{padding-inline:12px}.nav-links{gap:10px}.nav-links a[href="/docs"]{display:none}#lang-switch{max-width:92px}th,td{padding:7px}}
 </style>
 </head>
 <body>
@@ -107,43 +127,44 @@ footer a{color:var(--accent);text-decoration:none}
 <nav>
   <a href="/" class="nav-logo">&gt; ttyx</a>
   <div class="nav-links">
-    <a href="/">Home</a>
-    <a href="/docs">Docs</a>
+    <a href="/" data-zh="首页">Home</a>
+    <a href="/docs" data-zh="文档">Docs</a>
+    <select id="lang-switch" aria-label="Language" data-zh-label="语言"><option value="auto" data-zh="中文 · 自动">EN · Auto</option><option value="en">English</option><option value="zh">中文</option></select>
     <a href="https://github.com/xbsura/ttyx" target="_blank">GitHub</a>
   </div>
 </nav>
 
 <div class="docs-wrap">
   <aside class="sidebar">
-    <div class="group">Getting Started</div>
-    <a href="#install">Installation</a>
-    <a href="#completion">Tab completion</a>
-    <a href="#quickstart">Quick Start</a>
-    <a href="#requirements">Requirements</a>
-    <div class="group">Usage</div>
-    <a href="#terminals">Terminal apps</a>
-    <a href="#sessions">Sessions</a>
-    <a href="#plans">Plans &amp; billing</a>
-    <a href="#tokens">Token usage</a>
-    <a href="#remote">Remote Access</a>
-    <a href="#keyboard">Keyboard Shortcuts</a>
-    <a href="#windows">Windows & Panes</a>
-    <div class="group">Server</div>
-    <a href="#self-host">Self-Hosting</a>
-    <a href="#server-cli">Server CLI</a>
-    <div class="group">Reference</div>
-    <a href="#cli-ref">CLI Reference</a>
-    <a href="#files">File Structure</a>
-    <a href="#uninstall">Uninstall</a>
+    <div class="group" data-zh="入门">Getting Started</div>
+    <a href="#install" data-zh="安装">Installation</a>
+    <a href="#completion" data-zh="Tab 补全">Tab completion</a>
+    <a href="#quickstart" data-zh="快速开始">Quick Start</a>
+    <a href="#requirements" data-zh="系统要求">Requirements</a>
+    <div class="group" data-zh="使用指南">Usage</div>
+    <a href="#terminals" data-zh="终端应用">Terminal apps</a>
+    <a href="#sessions" data-zh="本地会话">Sessions</a>
+    <a href="#plans" data-zh="套餐与账单">Plans &amp; billing</a>
+    <a href="#tokens" data-zh="Token 用量">Token usage</a>
+    <a href="#remote" data-zh="远程访问">Remote Access</a>
+    <a href="#keyboard" data-zh="快捷键">Keyboard Shortcuts</a>
+    <a href="#windows" data-zh="窗口与窗格">Windows & Panes</a>
+    <div class="group" data-zh="服务端">Server</div>
+    <a href="#self-host" data-zh="自部署">Self-Hosting</a>
+    <a href="#server-cli" data-zh="服务端命令">Server CLI</a>
+    <div class="group" data-zh="参考">Reference</div>
+    <a href="#cli-ref" data-zh="命令速查">CLI Reference</a>
+    <a href="#files" data-zh="文件结构">File Structure</a>
+    <a href="#uninstall" data-zh="卸载">Uninstall</a>
   </aside>
 
   <main class="content">
     <h1>Documentation</h1>
-    <p>Everything you need to install, configure, and use ttyx.</p>
+    <p>Check on your AI agents from anywhere, respond to prompts and pick up a terminal session on your phone.</p>
 
     <!-- ======== Getting Started ======== -->
     <h2 id="install">Installation</h2>
-    <p>ttyx runs on macOS (Intel and Apple Silicon). The installer automatically confirms Homebrew package installs. macOS may still request administrator authentication.</p>
+    <p>The host app runs on macOS only (Intel and Apple Silicon). Use a modern browser on any device to check on your AI agents. The installer automatically confirms Homebrew package installs. macOS may still request administrator authentication.</p>
     <pre><code>curl -fsSL https://ttyd.ink/install | bash</code></pre>
     <p>Or clone and run manually:</p>
     <pre><code>git clone https://github.com/xbsura/ttyx.git
@@ -234,7 +255,7 @@ ttyx test -- pi
 ttyx logs -- tail -f app.log</code></pre>
     <p>Use your actual executable name after <code>--</code>. Remote access shares the terminal, including commands and output. Desktop windows and web apps such as the T3 UI are separate.</p>
     <h2 id="plans">Plans &amp; billing</h2>
-    <p>Both plans let you create and restore up to 99 local sessions per Mac, even offline. Free works without signing in.</p>
+    <p>Both plans let you create and restore up to 99 local sessions per Mac, even offline. Free works without signing in. Pro costs US$2.99 per month and appears as <strong>TTYX Subscription</strong> at checkout.</p>
     <table>
       <tr><th>Plan</th><th>Local sessions per Mac</th><th>Remote access</th></tr>
       <tr><td>Free</td><td>99</td><td>5 sessions</td></tr>
@@ -422,8 +443,208 @@ done</code></pre>
 </div>
 
 <footer>
-  <p>ttyx docs &mdash; <a href="/">Home</a> &middot; <a href="https://github.com/xbsura/ttyx">GitHub</a></p>
+  <p><span data-zh="ttyx 文档">ttyx docs</span> &mdash; <a href="/" data-zh="首页">Home</a> &middot; <a href="https://github.com/xbsura/ttyx">GitHub</a></p>
 </footer>
 
+<template id="zh-docs">
+    <h1>使用文档</h1>
+    <p>把 AI Agent 留在终端里运行。离开电脑后，用手机或另一台电脑的浏览器查看进度、回复提问，随时接手同一个会话。</p>
+
+    <h2 id="install">安装</h2>
+    <p>运行 Agent 的主机目前仅支持 macOS，兼容 Intel 和 Apple Silicon。访问端只需浏览器。安装脚本会自动确认 Homebrew 依赖的安装，macOS 仍可能要求管理员授权。</p>
+    <pre><code>curl -fsSL https://ttyd.ink/install | bash</code></pre>
+    <p>也可以从 GitHub 获取源码安装。</p>
+    <pre><code>git clone https://github.com/xbsura/ttyx.git
+cd ttyx
+./install.sh</code></pre>
+    <div class="note">从 cc-term 升级时，安装器会把 ~/.cc-term 迁移到 ~/.ttyx，保留兼容链接、会话状态、历史和账单凭证。如果两个目录已各自存在，安装器会停止，不会合并或覆盖。</div>
+    <p>默认只显示五个安装阶段。加 <code>--verbose</code> 可查看详细日志，设置 <code>NO_COLOR=1</code> 可关闭颜色。自定义的 Shell、tmux 和 Vim 配置会保留，新默认值另存为相邻的 <code>.dist</code> 文件。</p>
+    <pre><code>curl -fsSL https://ttyd.ink/install | bash -s -- --verbose</code></pre>
+    <h3>安装内容</h3>
+    <ul>
+      <li>Homebrew 依赖包括 bash、tmux、ttyd、vim、bat、btop、duf、tig、lazygit、qrencode 和 Python。已有 Homebrew Python 3.9 或更新版本时会优先复用。</li>
+      <li>使用已安装的终端，包括 macOS 自带的「终端」。</li>
+      <li>安装 tmux 插件管理器 TPM、tmux-resurrect 和 tmux-continuum。</li>
+      <li>文件保存在 <code>~/.ttyx</code>。Bash 和 Zsh 会自动加载命令补全。原来的 <code>cc-term</code> 命令仍然可用。</li>
+    </ul>
+
+    <h2 id="completion">Tab 补全</h2>
+    <p>新打开的 Bash、Zsh 和 ttyx 窗口会自动加载补全。输入命令前缀后按 Tab，再按一次可列出多个候选项。</p>
+    <pre><code>ttyx tok&lt;Tab&gt;              # 补全 token
+ttyx --terminal gh&lt;Tab&gt;    # 补全 ghostty
+ttyx -r wo&lt;Tab&gt;            # 补全以 wo 开头的会话名
+ttyx work -- &lt;Tab&gt;         # 补全本机命令</code></pre>
+    <p>已有窗口可执行 <code>source ~/.ttyx/config/completion.sh</code>。安装器会在 <code>~/.bashrc</code>、首个 Bash 登录配置和 <code>.zshrc</code> 中添加带 <code># ttyx tab completion</code> 标记的加载行。安装时用 <code>bash -s -- --no-completion</code> 可跳过修改启动文件，ttyx 内仍有补全。</p>
+
+    <h2 id="quickstart">快速开始</h2>
+    <pre><code>ttyx                    # 打开默认会话
+ttyx work               # 新建或回到 work
+ttyx work -r            # 为 work 开启远程访问
+ttyx -ls                # 查看本地会话</code></pre>
+    <p>在另一台设备上打开终端打印的会话链接，就能继续操作。主机需要保持唤醒和联网。</p>
+    <h2 id="requirements">系统要求</h2>
+    <table><tr><th>项目</th><th>要求</th></tr>
+    <tr><td>主机系统</td><td>macOS 12 Monterey 或更新版本</td></tr>
+    <tr><td>处理器</td><td>Intel x86_64 或 Apple Silicon arm64</td></tr>
+    <tr><td>Homebrew</td><td>未安装时自动安装</td></tr>
+    <tr><td>远程访问</td><td>Chrome、Safari、Firefox、Edge 等现代浏览器</td></tr></table>
+
+    <h2 id="terminals">终端应用</h2>
+    <p>ttyx 自动识别当前终端。如果无法识别，会依次尝试 iTerm2 和系统「终端」。支持 iTerm2、Terminal.app、Ghostty、WezTerm、kitty 和 Alacritty。</p>
+    <pre><code>ttyx terminals             # 查看可用终端
+ttyx terminals -i          # 安装所有缺少的第三方终端
+ttyx --terminal terminal work
+ttyx --terminal ghostty work -r -- codex
+ttyx --terminal wezterm recover
+export TTYX_TERMINAL=kitty</code></pre>
+    <p>只有加 <code>-i</code> 才会通过 Homebrew 安装，自动跳过已安装的应用和系统终端。命令行选项优先于 <code>TTYX_TERMINAL</code>。设为 <code>auto</code> 可恢复自动识别。换一个终端打开相同名字的会话不会占用新名额。iTerm2 首次运行时可能需要「自动化」权限。</p>
+    <h2 id="sessions">本地会话</h2>
+    <p>每个会话由 tmux 保持运行。关闭终端窗口或浏览器标签页后，可以用同一个名字重新进入。使用 <code>ttyx save</code> 保存布局，<code>ttyx show</code> 查看快照，<code>ttyx recover</code> 恢复会话和布局。重启后能否继续之前的任务取决于所用的命令行工具。</p>
+    <pre><code>ttyx
+ttyx work
+ttyx -ls
+ttyx -delete work         # 结束会话并停用对应的远程访问</code></pre>
+    <h3>在会话中启动命令</h3>
+    <p>先在本机安装需要的 CLI。新会话会在当前目录执行 <code>--</code> 后的命令。再次使用同名会话会重新连接，避免重复启动 Agent。</p>
+    <pre><code>ttyx work -- codex
+ttyx review -r -- claude
+ttyx project -- t3
+ttyx agent -- pai
+ttyx test -- pi
+ttyx logs -- tail -f app.log</code></pre>
+    <p>远程访问会显示终端里的命令和输出。桌面窗口或 T3 的网页界面需要单独打开。</p>
+
+    <h2 id="plans">套餐与账单</h2>
+    <p>两种套餐每台 Mac 都可以新建和恢复最多 99 个本地会话，离线也可以使用。免费版无需登录。Pro 每月 2.99 美元，Stripe 结账时显示为 <strong>TTYX Subscription</strong>。</p>
+    <table><tr><th>套餐</th><th>每台 Mac 本地会话</th><th>远程访问</th></tr>
+    <tr><td>免费版</td><td>99</td><td>5 个会话</td></tr>
+    <tr><td>Pro</td><td>99</td><td>99 个会话</td></tr></table>
+    <p>远程访问只统计已开启浏览器访问的会话。同一账号下的 Mac 共享远程访问额度。多个浏览器打开同一个会话只占一个名额。远程额度用完后，仍可使用本地会话。</p>
+    <pre><code>ttyx plan      # 查看账号、本地会话和远程访问额度
+ttyx upgrade   # 未登录时先登录，再前往 Stripe 结账
+ttyx billing   # 查看发票、修改付款方式或取消订阅</code></pre>
+    <h3 id="account">登录和设备管理</h3>
+    <p>执行 <code>ttyx login</code> 或 <code>ttyx upgrade</code> 后，在浏览器里输入自己终端显示的八位配对码。配对码五分钟内有效。核对设备名，首次使用时选择「用通行密钥创建账号」，建议将密钥保存在支持同步的密码管理器中。换设备时选择「使用通行密钥登录」，使用原来的密钥。新建账号不会继承已有订阅。</p>
+    <p>登录本身不会扣款。用 <code>ttyx upgrade</code> 发起升级时，免费账号登录成功后自动打开 Stripe，确认付款后才会订阅。未登录时显示免费版，使用原账号登录即可恢复 Pro。</p>
+    <pre><code>ttyx login                 # 配对这台 Mac
+ttyx whoami                # 当前账号
+ttyx devices               # 已登录的设备
+ttyx devices --revoke ID   # 让指定设备退出登录
+ttyx logout                # 退出本机账号</code></pre>
+    <p>从旧版本迁移时，请先在最初发起付款的 Mac 上登录，原 Stripe 客户记录和订阅会关联到你的账号。设备登录有效期为 90 天。妥善保管通行密钥和 <code>~/.ttyx/run/</code>。退出不会取消订阅或停用链接。要关闭主机的所有远程访问，运行 <code>ttyx -server -stop</code>。</p>
+    <p>Pro 每月自动续费，可随时取消。付款后运行 <code>ttyx plan</code> 查看状态。到期后本地会话仍会保留，免费远程访问额度为 5 个会话。</p>
+
+    <h2 id="tokens">Token 用量</h2>
+    <pre><code>ttyx token                    # 今天
+ttyx token --days 7           # 每日明细与总量趋势
+ttyx token --days 30 --json   # 导出精确数据</code></pre>
+    <p>按本地时区统计，默认显示今天的用量，每个 Agent 一行，覆盖所有项目。读取 Codex 会话和归档、Claude Code 项目以及 Pi 会话日志，支持 <code>CODEX_HOME</code>、<code>CLAUDE_CONFIG_DIR</code> 和 <code>PI_CODING_AGENT_DIR</code> 自定义目录。</p>
+    <p>总量包括新输入、输出、缓存读取和缓存写入，推理 Token 已计入输出。仅统计本机日志，实际费用以服务商账单为准。T3 和 PAI 仅在底层工具写入受支持的日志时才会计入。</p>
+    <p>多日模式展示每日明细和折线图，标记每日总量的最高点。没有记录的日期显示为零，今天统计到当前时间。JSON 中的 <code>daily</code> 为每日总量，<code>daily_breakdown</code> 为每日分项。</p>
+    <p>窄窗口可能缩写数字。配色优先参考 COLORFGBG，也可通过 <code>TTYX_THEME=light</code> 或 <code>TTYX_THEME=dark</code> 指定主题。<code>NO_COLOR=1</code> 关闭颜色。兼容旧命令 <code>ttyx tokens</code>。</p>
+
+    <h2 id="remote">远程访问</h2>
+    <p>从手机、平板或其他电脑查看 AI Agent 的实时输出，在需要确认时直接输入回复。</p>
+    <pre><code>ttyx work -r -- codex    # 在新会话中启动 Agent 并开启远程访问
+ttyx work -r             # 给已有会话开启远程访问</code></pre>
+    <div class="warn">主机需要保持唤醒和联网。未设置密码时，拿到链接的人可以在你的终端中执行命令。请勿公开会话链接或聚合链接。</div>
+    <h3>查看当前会话的链接</h3>
+    <p>在 ttyx 的 tmux 会话内运行 <code>ttyx -r</code> 可开启远程访问，同时显示会话和聚合页面的完整地址。再次运行会显示已有地址。</p>
+    <h3>在 tmux 外开启</h3>
+    <pre><code>ttyx work -r                  # 只开启 work
+ttyx -r                       # 开启所有非私有会话
+ttyx work -r -u user -p pass  # 使用用户名和密码，请替换示例值
+ttyx work -r -s               # 跳过批量开启</code></pre>
+    <h3 id="colors">远程终端颜色</h3>
+    <p>目前支持导入 iTerm2 配色。开启远程访问时读取 ITERM_PROFILE 指定的配置或默认配置，支持跟随浅色和深色外观。仅传递颜色值，读取失败时使用内置主题。</p>
+    <pre><code>TTYX_FONT_SIZE=16 ttyx work -r
+TTYX_ITERM_PROFILE="Default" TTYX_THEME=dark ttyx work -r</code></pre>
+    <p><code>TTYX_THEME</code> 可选 auto、light、dark 或 default。字号范围 8 到 64，默认 14。按名称重新开启会替换链接并断开已有访问者。受密码保护的会话需要再次提供认证选项。</p>
+    <h3>连接状态</h3>
+    <p>tmux 右侧状态栏的绿色 R 表示已开启远程访问，红色表示隧道已断开。</p>
+    <h3>停止远程访问</h3>
+    <pre><code>ttyx -server -stop</code></pre>
+    <h2 id="keyboard">快捷键</h2>
+    <p>tmux 前缀键为 <code>Ctrl+A</code>。</p>
+    <table><tr><th>按键</th><th>操作</th></tr>
+    <tr><td>F5 / F6</td><td>上下分屏 / 左右分屏</td></tr>
+    <tr><td>F11 / F12</td><td>上一个 / 下一个窗口</td></tr>
+    <tr><td>Ctrl+A → 方向键</td><td>在窗格间切换</td></tr>
+    <tr><td>Option + 方向键</td><td>调整窗格大小</td></tr>
+    <tr><td>Ctrl+A → r</td><td>重新加载 tmux 配置</td></tr>
+    <tr><td>⌘↑ / ⌘↓</td><td>在浏览器内切换会话</td></tr></table>
+    <h2 id="windows">窗口与窗格</h2>
+    <p>一个会话可包含多个窗口，每个窗口可拆成多个窗格。网页中可点击侧栏或底部标签切换。下列操作先按 <code>Ctrl+A</code>，再按对应键。</p>
+    <pre><code>c       # 新建窗口
+n / p   # 下一个或上一个窗口
+,       # 重命名窗口
+&amp;       # 关闭窗口</code></pre>
+    <h2 id="self-host">自部署</h2>
+    <p>默认通过 <code>ttyd.ink</code> 中继。也可以按照 <a href="https://github.com/xbsura/ttyx#self-host-a-relay">自部署指南</a>，使用 Docker Compose 和 Caddy 启动自己的私有中继。在允许访问的网络中，将下面的域名替换为你的主机名。</p>
+    <pre><code>CC_PROXY_HOST=relay.example.com CC_PROXY_PORT=443 ttyx work -r</code></pre>
+    <div class="warn">使用前检查链接中的域名。仅允许可信来源访问私有中继。</div>
+    <h2 id="server-cli">服务端命令</h2>
+    <pre><code>ttyx -server                  # 前台启动代理
+ttyx -server -b               # 后台启动
+ttyx -server --port 8080      # 指定端口
+ttyx -server --token TOKEN    # 要求注册令牌
+ttyx -server -stop            # 停止本机代理和远程访问</code></pre>
+    <h2 id="cli-ref">命令速查</h2>
+    <pre><code>ttyx [name] [-r]            # 打开或恢复会话，可选开启远程访问
+ttyx -ls                    # 列出会话
+ttyx -delete NAME           # 删除指定会话
+ttyx -r                     # 查看链接，在 tmux 外会批量开启远程访问
+ttyx save / show / recover  # 保存、查看或恢复布局
+ttyx login / logout         # 登录或退出
+ttyx whoami / devices       # 查看账号或已登录设备
+ttyx plan                   # 本地会话和远程访问额度
+ttyx upgrade / billing      # 订阅或管理账单
+ttyx terminals [-i]         # 查看终端，可选安装缺少的应用
+ttyx token [--days N]       # 查看 Token 用量
+ttyx -h / -hh               # 简明帮助或详细帮助</code></pre>
+    <h2 id="files">文件结构</h2>
+    <pre><code>~/.ttyx/
+├── bin/          # 命令行程序和服务端脚本
+├── config/       # Shell、tmux、Vim 和网页配置
+├── run/          # 进程状态和设备凭证，请勿公开
+├── state/        # 会话快照
+├── tmux/plugins/ # tmux 插件
+└── venv/         # Python 虚拟环境</code></pre>
+    <h2 id="uninstall">卸载</h2>
+    <p>如需取消订阅，请在卸载前执行 <code>ttyx billing</code>。删除本地文件不会取消 Stripe 订阅。先备份需要的会话、配置和登录凭证。可从 Shell 启动文件删除带 <code># ttyx tab completion</code> 标记的行。</p>
+    <pre><code>ttyx -server -stop
+if [ "$(readlink "$HOME/.cc-term")" = "$HOME/.ttyx" ]; then unlink "$HOME/.cc-term"; fi
+rm -rf ~/.ttyx
+for name in ttyx cc-term; do
+    link="$(brew --prefix)/bin/$name"
+    if [ "$(readlink "$link")" = "$HOME/.ttyx/bin/$name" ]; then rm "$link"; fi
+done</code></pre>
+    <div class="note">以上命令会删除本地 ttyx 文件，保留其他工具可能依赖的 Homebrew 软件包。</div>
+</template>
+<script>
+if(zh){
+  document.querySelectorAll('[data-zh]').forEach(el=>{el.textContent=el.dataset.zh});
+  document.querySelectorAll('[data-zh-label]').forEach(el=>el.setAttribute('aria-label',el.dataset.zhLabel));
+}
+const langSwitch=document.getElementById('lang-switch');
+langSwitch.value=['zh','en'].includes(langPref)?langPref:'auto';
+langSwitch.onchange=()=>{
+  const next=langSwitch.value;
+  try{
+    if(next==='auto') localStorage.removeItem('ttyx.language');
+    else localStorage.setItem('ttyx.language',next);
+    const url=new URL(location.href);url.searchParams.delete('lang');location.replace(url);
+  }catch{
+    const url=new URL(location.href);
+    url.searchParams.set('lang',next);
+    location.replace(url);
+  }
+};
+if(zh){
+  document.title='使用文档 — ttyx';
+  document.querySelector('main').replaceChildren(document.getElementById('zh-docs').content);
+}
+document.getElementById('zh-docs').remove();
+</script>
 </body>
 </html>

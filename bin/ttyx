@@ -12,7 +12,7 @@ usage() {
     local ui="$SCRIPT_DIR/ttyx-ui.sh"
     [[ -r "$ui" ]] || ui="$CC_HOME/bin/ttyx-ui.sh"
     source "$ui"
-    tx_header "Terminal Session Manager"
+    tx_header "Terminal Session Manager for AI Agents"
     tx_section '01' 'EVERYDAY'
     tx_item 'ttyx [name] [-r]' 'Open or resume a session. Add -r for remote access'
     tx_item 'ttyx -ls' 'List active sessions'
@@ -30,7 +30,7 @@ usage() {
     tx_section '03' 'PLAN & BILLING' "$tx_pink"
     tx_item 'ttyx login' 'Sign in through your browser' "$tx_pink"
     tx_item 'ttyx plan' 'Show local sessions and remote access limits' "$tx_pink"
-    tx_item 'ttyx upgrade' 'Subscribe to Pro · CNY 9.90/mo' "$tx_pink"
+    tx_item 'ttyx upgrade' 'Subscribe to Pro · US$2.99/mo' "$tx_pink"
     tx_item 'ttyx billing' 'Invoices, payment method, cancel' "$tx_pink"
     if [[ "${1:-}" == full ]]; then
         tx_item 'ttyx whoami' 'Show the signed-in account' "$tx_pink"
