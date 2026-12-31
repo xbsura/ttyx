@@ -1,0 +1,19 @@
+{$TTYX_DOMAIN} {
+	# Only a trusted Mac and its viewers should be able to reach this relay.
+	@outside not remote_ip {$TTYX_ALLOWED_IPS}
+	@routes path /api/agg/new /api/register /api/unregister /api/tunnel /api/tunnel/data/*
+	@session path_regexp ^/[a-f0-9]{12}(/.*)?$
+	@directory {
+		path /api/sessions
+		expression `{http.request.uri.query}.matches('^agg_key=[a-f0-9]{12}$')`
+	}
+
+	route {
+		respond @outside "Private relay" 403
+		reverse_proxy @routes relay:9999
+		reverse_proxy @session relay:9999
+		reverse_proxy @directory relay:9999
+		respond / "ttyx relay" 200
+		respond 404
+	}
+}

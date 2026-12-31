@@ -1,119 +1,125 @@
-# cc-term
+# ttyx · Terminal Session Manager for macOS
 
-A client-side toolkit for programmers who use [Claude Code](https://docs.anthropic.com/en/docs/claude-code) on macOS. It creates an isolated directory with pre-configured console tools, session save/recover, and one-command remote access — so you can code from anywhere, even your phone.
+[Website](https://ttyd.ink/) · [Documentation](https://ttyd.ink/docs) · [Install](#install-on-macos) · [Self-host a relay](#self-host-a-relay)
 
-![cc-term demo](assets/cc-term-demo.png)
+Start a build on your Mac, close the terminal window, then check the same running session from your phone. **ttyx** keeps the shell and its processes in tmux on your Mac. When you enable remote access, ttyd streams that session to a browser through an outbound tunnel.
 
-## Why cc-term?
+[![The ttyx website with the macOS installation command and supported terminals](assets/ttyx-homepage.png)](https://ttyd.ink/)
 
-- **All-in-one toolkit** — One install gets you bat, btop, lazygit, tig, vim, tmux, and more, all themed and hotkeyed. No manual configuration needed.
-- **Isolated environment** — Everything lives in `~/.cc-term`. Your system configs stay untouched.
-- **Auto save & recover** — Sessions are saved every 5 minutes. Machine crash? One second to restore your full workspace, including Claude Code conversations.
-- **Remote access** — Leave your desk? Publish your local sessions to the cloud with encryption and optional password protection. Default relay: [ttyd.ink](https://ttyd.ink).
-- **Provider switching** — Multiple Claude Code API proxies? Configure and switch between them with `ccs`.
-- **No signup, no lock-in** — No accounts, no cloud dependency. One command to start cloud coding.
-- **Mobile-friendly** — Code from your phone with a touch-optimized terminal UI.
+## Install on macOS
 
-## Quick Start
-
-**Option 1: One-line install**
+On an Apple Silicon or Intel Mac, run the [official installer](https://ttyd.ink/install) in your terminal.
 
 ```bash
 curl -fsSL https://ttyd.ink/install | bash
 ```
 
-**Option 2: Clone and install**
-
 ```bash
-git clone https://github.com/xbsura/cc-term.git
-cd cc-term
-./install.sh
+ttyx work        # Start a local session or reattach to it
+ttyx -ls         # List active sessions
+ttyx work -r     # Enable browser access for work and print both links
 ```
 
-Then:
+Run the last command only when you want remote access. You can also use `ttyx work -r` directly to create a new session with remote access enabled.
+
+The commands in this README use the current **ttyx** release from [ttyd.ink](https://ttyd.ink/). The source checkout contains the [earlier `cc-term` client](https://github.com/xbsura/ttyx/blob/362e7b71e096029991d5ba7c43002b96a410f9d6/README.md#commands) and the Python relay. Use the website installer for the current Mac CLI and the checkout for the [self-hosted relay](#self-host-a-relay).
+
+<details>
+<summary>Installation screenshot, terminal selection and Tab completion</summary>
+
+![ttyx setup checking Homebrew, dependencies, workspace, terminal tools and shell completion](assets/ttyx-install.png)
+
+The installer sets up Homebrew dependencies, stores settings under `~/.ttyx` and enables Tab completion in new Bash and Zsh shells. To load it in an existing shell, run `source ~/.ttyx/config/completion.sh`. To leave shell startup files alone, use `curl -fsSL https://ttyd.ink/install | bash -s -- --no-completion`.
+
+Upgrading from `cc-term` keeps the old command available and migrates `~/.cc-term` to `~/.ttyx`. Customized settings are preserved. Check adjacent `.dist` files for new defaults.
+
+[Supported terminals](https://ttyd.ink/docs#terminals) include iTerm2, Terminal.app, Ghostty, WezTerm, kitty and Alacritty. Run `ttyx terminals` to check your Mac. Use `ttyx terminals -i` to install **all** missing third-party apps through Homebrew, or `ttyx --terminal kitty work` to choose an installed app for one session.
+
+</details>
+
+## Remote access with ttyd.ink
+
+[ttyd.ink](https://ttyd.ink/) hosts the relay, browser session list, [Mac installer](https://ttyd.ink/install) and [user guide](https://ttyd.ink/docs). The Mac initiates the connection, so you can reach it from another network without forwarding a port on your router. Keep the Mac awake and connected.
+
+After `ttyx work -r`, open the **session URL** to go straight to `work`, or the **aggregate URL** to switch between mapped sessions. Inside a mapped ttyx session, run `ttyx -r` to display the existing links again. Re-running `ttyx work -r` replaces the session link and disconnects its viewers. **Outside tmux, bare `ttyx -r` maps all non-private sessions.**
+
+> [!WARNING]
+> Treat both URLs like passwords. A viewer can type commands as your local user. Keep links out of screenshots, issue reports and shared logs. [Remote access settings](https://ttyd.ink/docs#remote) cover additional password protection. Run `ttyx -server -stop` on the Mac to stop all its remote mappings without ending the local sessions.
+
+![Browser session list with api selected and a seven-day token breakdown for Codex, Claude Code and Pi](assets/ttyx-sessions.png)
+
+*The browser shows three example sessions. The selected session is running `ttyx token --days 7` with synthetic usage data.*
+
+### Hosted plans
+
+| [Plan](https://ttyd.ink/docs#plans) | Monthly price | Local sessions per Mac | Remote mappings |
+| --- | ---: | ---: | ---: |
+| Free | ¥0 | 5 | 5 |
+| Pro | ¥9.90 CNY | 99 | 99 |
+
+Free works without signing in. Signed-in Macs share the account’s remote mapping allowance. Opening a mapped session in another browser does not consume another slot.
+
+- `ttyx plan` shows the signed-in account, local sessions and remote mappings.
+- `ttyx upgrade` opens [browser sign-in](https://ttyd.ink/docs#account) if needed, then Stripe Checkout. Use the same passkey to restore Pro on another Mac.
+- `ttyx billing` opens the subscription portal for invoices, payment methods and cancellation. Signing out leaves both the subscription and existing remote links active.
+
+## Self-host a relay
+
+Run your own **private** relay for the Mac CLI and browsers you trust. The [Compose example](deploy/relay/compose.yaml) runs the Python relay and [Caddy](deploy/relay/Caddyfile) on a Linux server. Only Caddy publishes ports. It handles HTTPS and restricts access to the source addresses you specify. The hosted account and billing services stay separate.
+
+**1. Prepare the server.** Install [Docker Engine with Compose](https://docs.docker.com/compose/install/linux/). Point a DNS record such as `relay.example.com` at the server. Allow inbound TCP 80 and 443 for [automatic HTTPS](https://caddyserver.com/docs/automatic-https). Keep port 9999 private.
+
+**2. Start the relay.** On the server, replace the sample domain and addresses below. Use the **public egress IPs of your Mac and viewing devices**, or their trusted VPN exit IP. The example addresses are placeholders.
 
 ```bash
-# Open a local session
-cc-term main
+git clone https://github.com/xbsura/ttyx.git
+cd ttyx/deploy/relay
 
-# Open a remote session (accessible from any browser)
-cc-term main -r
+cat > .env <<'EOF'
+TTYX_DOMAIN=relay.example.com
+TTYX_ALLOWED_IPS="203.0.113.10/32 198.51.100.42/32"
+EOF
 
-# Add a Claude API provider
-cc-term -p -new -name myproxy -api https://your-proxy.com -key sk-xxx
-
-# Launch Claude Code with default provider
-ccs
+docker compose config --quiet
+docker compose up -d
+docker compose ps
 ```
 
-## Commands
-
-### Sessions
+**3. Connect from your Mac.** After the relay is healthy and Caddy has obtained a certificate, run these commands from an allowed network. Use the same domain in both commands.
 
 ```bash
-cc-term <name>             # Open named session in iTerm2
-cc-term                    # Open "main" session
-cc-term -delete <name>     # Kill session and clean up
-cc-term -ls                # List active sessions
+curl -fsS https://relay.example.com/    # Expected response: ttyx relay
+CC_PROXY_HOST=relay.example.com CC_PROXY_PORT=443 ttyx work -r
 ```
 
-### Providers
+Open the printed session URL from an allowed browser. Verify the hostname before sharing any terminal input. The environment overrides apply to that invocation only. A new mapping without them uses ttyd.ink.
 
-```bash
-cc-term -p -ls                                        # List all providers
-cc-term -p -new -name <n> -api <url> -key <key>       # Add provider
-cc-term -p -edit <id> -key <new-key>                   # Edit provider
-cc-term -p -delete <id>                                # Remove provider
-```
+See the [operator guide](deploy/README.md) for IP changes, logs, upgrades, backups and shutdown. The relay is intended for a **single trust group**. Never allow the whole internet to register sessions.
 
-```bash
-ccs                  # Use default provider
-ccs <provider>       # Use named provider
-ccs <provider> -c    # Continue last conversation
-ccs default <id>     # Set the default provider
-ccs -ls              # List providers
-```
+## Command reference
 
-### Remote Access
+| Command | What it does |
+| --- | --- |
+| `ttyx` · `ttyx work` | Open the default session or resume a named one |
+| `ttyx -ls` · `ttyx -delete work` | List sessions or end one and remove its mapping |
+| `ttyx save` · `ttyx show` · `ttyx recover` | Save, inspect or restore a window and pane layout |
+| `ttyx token` · `ttyx token --days 7` | Show today’s usage or a daily table and trend chart |
+| `ttyx token --days 7 --json` | Export exact per-agent and daily counts |
+| `ttyx login` · `ttyx whoami` · `ttyx logout` | Sign in, check your account or sign out |
+| `ttyx devices` · `ttyx devices --revoke ID` | List devices or sign one out of the account |
+| `ttyx -h` · `ttyx -hh` | Show common commands or the full reference |
 
-```bash
-cc-term main -r                # Publish session to cloud proxy
-cc-term main -r -u admin -p secret   # With password protection
-cc-term -r                     # Register current tmux session
-```
+Run any installed CLI inside a session. The [token report](https://ttyd.ink/docs#tokens) reads supported Codex, Claude Code and Pi logs locally. It separates fresh input, output, cache reads and cache writes. The report can only count what those logs record.
 
-For self-hosting, see [`deploy/`](deploy/) and [SECURITY.md](SECURITY.md).
+<details>
+<summary>Shell tools and customization</summary>
 
-### Session Save & Recover
+The setup includes Vim, bat (`cat`), btop (`top`), duf (`df`), tig (`gl`), lazygit (`lg`) and tmux. Use `Ctrl+A` as the tmux prefix. See [keyboard shortcuts](https://ttyd.ink/docs#keyboard) and [terminal colors](https://ttyd.ink/docs#colors) for profile selection, light and dark themes and remote font size.
 
-Sessions are **automatically saved** every 5 minutes. On next launch, cc-term **auto-recovers** missing sessions and resumes Claude Code with `--continue`.
+</details>
 
-```bash
-cc-term save                   # Manual save
-cc-term recover                # Manual recover
-cc-term show                   # Show saved state
-```
-
-### Update
-
-```bash
-cc-term update
-```
-
-## Pre-installed Tools
-
-| Tool | Alias | Description |
-|------|-------|-------------|
-| `bat` | `cat` | Syntax-highlighted file viewer |
-| `btop` | `top` | Interactive process monitor |
-| `duf` | `df` | Disk usage viewer |
-| `tig` | `gl` | Git log TUI |
-| `lazygit` | `lg` | Full Git TUI |
-| `vim` | — | Isolated vimrc |
-| `tmux` | — | Isolated socket and config |
-
-**Shortcuts:** `gs` (git status), `gd` (git diff), `push`/`pull` (auto-branch), `tls`/`tn`/`tx`/`tk` (tmux).
+[Security notes](SECURITY.md) · [CLI reference](https://ttyd.ink/docs#cli-ref) · [Uninstall](https://ttyd.ink/docs#uninstall)
 
 ## License
 
-[MIT](LICENSE) — use it however you want.
+MIT

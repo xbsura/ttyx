@@ -1,0 +1,51 @@
+name: ttyx
+services:
+  relay:
+    image: python:3.12-slim
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    working_dir: /app
+    command:
+      - python
+      - -B
+      - bin/cc-proxy-server.py
+      - --port
+      - "9999"
+      - --html
+      - config/ttyd/index.html
+      - --data-dir
+      - /state
+    volumes:
+      - ../../bin:/app/bin:ro
+      - ../../config/ttyd:/app/config/ttyd:ro
+      - relay_state:/state
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:9999/', timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      relay:
+        condition: service_healthy
+    environment:
+      TTYX_DOMAIN: ${TTYX_DOMAIN:?Set your relay hostname}
+      TTYX_ALLOWED_IPS: ${TTYX_ALLOWED_IPS:?Set the trusted client IPs}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  relay_state:
+  caddy_data:
+  caddy_config:
