@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Sign in · ttyx</title>
+<style nonce="__NONCE__">
+:root{--mint:#5fffd0;--text:#f1f4ff;--muted:#b1bad1;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;font:16px/1.55 system-ui,sans-serif;color:var(--text);background:radial-gradient(ellipse at 15% 10%,#13443e55,transparent 55%),radial-gradient(ellipse at 90% 90%,#52257555,transparent 55%),#090c15}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(#8799bd0a 1px,transparent 1px),linear-gradient(90deg,#8799bd0a 1px,transparent 1px);background-size:38px 38px}
+main{width:min(452px,calc(100% - 32px));position:relative;margin:36px auto}
+header,footer{display:flex;justify-content:space-between;align-items:center;font:13px var(--mono);color:var(--muted)}
+header{margin:0 4px 20px}
+b{font:700 24px var(--mono);letter-spacing:-1px;color:white}
+i{color:var(--mint);font-style:normal;letter-spacing:-1.5px}
+i em{color:#ff7fcd;font-style:normal}
+article{border-radius:18px;background:#101522f5;padding:clamp(22px,5vw,34px);border:1px solid #344053;box-shadow:0 26px 70px #0004}
+section[hidden],button[hidden]{display:none}
+h1{font-size:clamp(26px,6.4vw,33px);letter-spacing:-1.1px;line-height:1.18;margin:14px 0}
+p{margin:10px 0 22px;color:var(--muted);font-size:15px}
+small{font:12px var(--mono);letter-spacing:1px;color:var(--mint)}
+code{font:14px var(--mono);color:var(--mint);overflow-wrap:anywhere}
+label{display:block;margin:16px 0 6px;font:13px var(--mono);color:var(--muted)}
+button,input{font:inherit;width:100%;border-radius:10px;padding:13px;border:1px solid #445370;color:inherit;background:#1a2234}
+button{cursor:pointer;font-weight:650;margin-top:12px}
+button:hover{border-color:var(--mint)}
+button:disabled{opacity:.6;cursor:wait}
+.primary{background:var(--mint);color:#062820;border-color:transparent}
+.primary:hover{background:#a1ffe1}
+input{background:#090e1a;font:17px var(--mono)}
+input[inputmode=numeric]{font-size:clamp(20px,5vw,26px);letter-spacing:.28em;text-align:center}
+input:focus-visible,button:focus-visible{outline:2px solid #ad91ff;outline-offset:3px}
+footer{margin:18px 4px}
+footer button{width:auto;margin:0;padding:6px 0;background:none;border:none;font:inherit;color:var(--muted)}
+footer button:hover{color:var(--text)}
+#status{color:#ff9ecf;margin:14px 0 0;font-size:14px}
+#status:empty{display:none}
+.note{font-size:13px;margin:18px 0 0}
+</style>
+</head>
+<body>
+<main>
+<header><b><i>▰▰<em>▰</em></i> ttyx</b>ttyd.ink</header>
+<article>
+<section id="pair">
+<small>01 / DEVICE PAIRING</small>
+<h1>Connect your Mac</h1>
+<p>Enter the eight digits shown in your terminal. Only approve a request you started yourself.</p>
+<form id="pairForm">
+<label for="code">Pairing code</label>
+<input id="code" autofocus inputmode="numeric" autocomplete="off" placeholder="0000 0000" maxlength="9" required>
+<button class="primary">Continue →</button>
+</form>
+<p class="note">The code expires in five minutes. Signing in won’t charge your card.</p>
+</section>
+<section id="choose" hidden>
+<small>02 / ACCOUNT</small>
+<h1>Sign in to ttyx</h1>
+<p>Authorize <code id="device"></code> to use your plan and manage billing.</p>
+<button id="signin" class="primary">Sign in with a passkey</button>
+<button id="register">Create a new passkey account</button>
+<button id="github" hidden>Continue with GitHub</button>
+<button id="google" hidden>Continue with Google</button>
+<button id="email" hidden>Continue with email</button>
+<p class="note">Already subscribed? Use your original sign-in method. A new passkey creates a separate account. Save it in a synced password manager for your other devices.</p>
+</section>
+<section id="mail" hidden>
+<small>02 / EMAIL</small><h1>Verify your email</h1>
+<form id="mailForm"><label for="address">Email address</label><input id="address" type="email" autocomplete="email" required><button class="primary">Send code</button></form>
+</section>
+<section id="verify" hidden>
+<small>02 / EMAIL</small><h1>Check your inbox</h1>
+<form id="verifyForm"><label for="otp">Email code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required><button class="primary">Sign in</button></form>
+</section>
+<section id="done" hidden>
+<small>✓ / APPROVED</small><h1>Return to your terminal</h1>
+<p>Your Mac can now finish signing in. If you ran <code>ttyx upgrade</code>, checkout will open automatically for a Free account.</p>
+</section>
+<section id="stopped" hidden>
+<small>TTYX / SIGN IN</small><h1>Start from your Mac</h1>
+<p>Run <code>ttyx login</code> or <code>ttyx upgrade</code> to open a new sign-in request.</p>
+</section>
+<div id="status" role="alert"></div>
+</article>
+<footer><span>Terminal Session Manager</span><button id="deny" hidden>Cancel sign-in</button></footer>
+</main>
+<script nonce="__NONCE__">
+const $=id=>document.getElementById(id)
+let ticket=location.hash.slice(1), browser=''
+const params=new URLSearchParams(location.search)
+history.replaceState(null,'','/login')
+window.addEventListener('hashchange',()=>{if(location.hash)location.reload()})
+function step(id){
+  for(const s of document.querySelectorAll('section'))s.hidden=s.id!==id
+  $('deny').hidden=!browser||['stopped','done'].includes(id)
+  $('status').textContent=''
+}
+async function api(action,fields={}){
+  const r=await fetch('/api/auth/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket,browser,...fields})})
+  const data=await r.json()
+  if(!r.ok){if(r.status===410)step('stopped');throw new Error(data.error)}
+  return data
+}
+function bind(id,fn,event='click'){
+  $(id).addEventListener(event,async e=>{
+    e.preventDefault()
+    $('status').textContent=''
+    for(const b of document.querySelectorAll('button'))b.disabled=true
+    try{await fn()}catch(err){
+      $('status').textContent=err.name==='NotAllowedError'?'Passkey request cancelled. Try again when ready.':err.message
+    }finally{for(const b of document.querySelectorAll('button'))b.disabled=false}
+  })
+}
+bind('pairForm',async()=>{
+  const code=$('code').value.replace(/\s/g,'')
+  if(!/^\d{8}$/.test(code))throw new Error('Enter all eight digits.')
+  const r=await api('pair',{code})
+  browser=r.browser
+  $('device').textContent=r.name
+  for(const name of r.providers)$(name).hidden=false
+  step('choose')
+},'submit')
+const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0))
+const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
+async function passkey(create){
+  if(!window.PublicKeyCredential)throw new Error('Use a browser that supports passkeys.')
+  const opts=await api(create?'register':'signin')
+  opts.challenge=decode(opts.challenge)
+  if(create)opts.user.id=decode(opts.user.id)
+  const key=await navigator.credentials[create?'create':'get']({publicKey:opts})
+  const response={}
+  for(const k of ['clientDataJSON','attestationObject','authenticatorData','signature','userHandle']){
+    if(key.response[k])response[k]=encode(key.response[k])
+  }
+  await api('passkey',{credential:{id:key.id,rawId:encode(key.rawId),type:key.type,response}})
+  step('done')
+}
+bind('signin',()=>passkey(false))
+bind('register',()=>passkey(true))
+bind('deny',async()=>{await api('deny');step('stopped')})
+bind('email',()=>step('mail'))
+bind('mailForm',async()=>{await api('email',{email:$('address').value});step('verify')},'submit')
+bind('verifyForm',async()=>{await api('email-finish',{otp:$('otp').value});step('done')},'submit')
+for(const provider of ['github','google'])bind(provider,async()=>{
+  const r=await api('oauth',{provider})
+  sessionStorage.setItem('ttyx-oauth',JSON.stringify({ticket,browser}))
+  location.assign(r.url)
+})
+if(params.has('state')){
+  const saved=JSON.parse(sessionStorage.getItem('ttyx-oauth')||'{}')
+  sessionStorage.removeItem('ttyx-oauth')
+  ticket=saved.ticket;browser=saved.browser
+  step('stopped')
+  if(ticket&&browser&&params.has('code'))api('oauth-finish',{state:params.get('state'),authorization:params.get('code')})
+      .then(()=>step('done')).catch(e=>$('status').textContent=e.message)
+}else if(!ticket)step('stopped')
+</script>
+</body>
+</html>

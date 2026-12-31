@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-cc-term proxy server
+ttyx proxy server
 
 Serves an aggregate session page and routes requests to registered backends.
 Supports three registration kinds:
@@ -25,6 +25,10 @@ import subprocess
 import sys
 import time
 from urllib.parse import parse_qs, urlparse
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ttyx_billing import Billing, BillingError, FREE
+from ttyx_auth import Accounts
 
 WS_MAGIC = b"258EAFA5-E914-47DA-95CA-5AB9141CE108"
 TMUX_SOCKET = "cc-term"
@@ -250,57 +254,65 @@ class ProxyServer:
         self.token = token
         self.data_dir = data_dir
         self.html_content = self._load_html(html_path)
+        self.installer = ""
         self.homepage_html = ""
         self.docs_html = ""
         if homepage_dir:
+            installer = os.path.join(homepage_dir, "install.sh")
+            if os.path.isfile(installer):
+                self.installer = self._load_html(installer)
             self.homepage_html = self._load_html(os.path.join(homepage_dir, "index.html"))
             self.docs_html = self._load_html(os.path.join(homepage_dir, "docs.html"))
         self._load_agg_keys()
+        self.billing = Billing(data_dir)
+        self.hosted = os.getenv("TTYX_HOSTED") == "1"
+        self.accounts = Accounts(self.billing) if self.hosted or self.billing.enabled else None
+        self.login_html = self._load_html(os.path.join(homepage_dir, "login.html")) if homepage_dir else ""
 
     def _load_html(self, path):
         try:
             with open(path, "r") as handle:
                 return handle.read()
         except FileNotFoundError:
-            return "<html><body><h1>cc-term: index not found</h1></body></html>"
+            return "<html><body><h1>ttyx: index not found</h1></body></html>"
 
     def _generate_install_script(self):
         return """#!/bin/bash
-# cc-term installer — https://github.com/xbsura/cc-term
+# ttyx installer — https://github.com/xbsura/ttyx
 set -e
 
-REPO="https://github.com/xbsura/cc-term.git"
-INSTALL_DIR="$HOME/.cc-term-src"
+REPO="https://github.com/xbsura/ttyx.git"
+INSTALL_DIR="$HOME/.ttyx/src"
 
 echo ""
-echo "  cc-term installer"
+echo "  ttyx installer"
 echo "  =================="
 echo ""
 
 # Check macOS
 if [[ "$(uname)" != "Darwin" ]]; then
-    echo "Error: cc-term requires macOS."
+    echo "Error: ttyx requires macOS."
     exit 1
 fi
 
 # Clone or update
 if [[ -d "$INSTALL_DIR" ]]; then
-    echo "[cc-term] Updating existing installation..."
+    echo "[ttyx] Updating existing installation..."
     cd "$INSTALL_DIR"
     git pull --ff-only origin main 2>/dev/null || git pull origin main
 else
-    echo "[cc-term] Cloning cc-term..."
+    echo "[ttyx] Cloning ttyx..."
     git clone "$REPO" "$INSTALL_DIR"
     cd "$INSTALL_DIR"
 fi
 
-echo "[cc-term] Running install.sh..."
+echo "[ttyx] Running install.sh..."
 echo ""
 ./install.sh
 
 echo ""
-echo "[cc-term] Installation complete!"
-echo "[cc-term] Open a new iTerm2 window and run: cc-term"
+echo "[ttyx] Installation complete!"
+echo "[ttyx] Open a new terminal window and run: ttyx"
 echo ""
 """
 
@@ -316,8 +328,10 @@ echo ""
     def _save_agg_keys(self):
         path = os.path.join(self.data_dir, "agg_keys.json")
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        with open(path, "w") as f:
+        with open(path + ".tmp", "w") as f:
+            os.fchmod(f.fileno(), 0o600)
             json.dump(agg_keys, f, indent=2)
+        os.replace(path + ".tmp", path)
 
     def http_response(self, status, content_type, body, extra_headers=None):
         if isinstance(body, str):
@@ -350,7 +364,7 @@ echo ""
         for token, info in tmate_sessions.items():
             if filter_agg_key and info.get("agg_key") != filter_agg_key:
                 continue
-            item = dict(info)
+            item = {k: v for k, v in info.items() if k not in ("password", "username")}
             item["token"] = token
             session_agg_key = info.get("agg_key", "")
             if session_agg_key:
@@ -361,7 +375,7 @@ echo ""
         for token, info in ttyd_sessions.items():
             if filter_agg_key and info.get("agg_key") != filter_agg_key:
                 continue
-            item = dict(info)
+            item = {k: v for k, v in info.items() if k not in ("password", "username")}
             item["token"] = token
             session_agg_key = info.get("agg_key", "")
             item["proxy_path"] = f"/{session_agg_key}/{token}/"
@@ -402,20 +416,59 @@ echo ""
         method, raw_path, headers = parse_http_request(raw)
         path, query = self._parse_path_and_query(raw_path)
         peername = writer.get_extra_info("peername", ("?", 0))
-        log(f"{method} {raw_path} from {peername[0]}:{peername[1]}")
+        log(f"{method} {path if path in ('/', '/docs', '/install') else '[session]'}")
         if headers.get("upgrade", "").lower() == "websocket":
             log("  -> WebSocket upgrade detected")
 
         body_data = b""
-        content_length = int(headers.get("content-length", "0"))
+        try:
+            content_length = int(headers.get("content-length", "0"))
+            if (content_length < 0 or (path.startswith("/api/billing/") and content_length > 1048576)
+                    or (path.startswith("/api/auth/") and content_length > 65536)):
+                raise ValueError
+        except ValueError:
+            writer.write(self.http_response("400 Bad Request", "text/plain", "Invalid content length"))
+            await writer.drain()
+            writer.close()
+            return
         if content_length > 0:
-            body_data = extra
+            body_data = extra[:content_length]
             remaining = content_length - len(body_data)
             if remaining > 0:
                 try:
                     body_data += await reader.readexactly(remaining)
                 except Exception:
                     pass
+
+        if path == "/login" and method == "GET" and self.accounts and self.login_html:
+            nonce = secrets.token_urlsafe(24)
+            security = {
+                "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY",
+                "X-Content-Type-Options": "nosniff", "Cross-Origin-Opener-Policy": "same-origin",
+                "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; "
+                    f"script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; connect-src 'self'; form-action 'none'",
+            }
+            writer.write(self.http_response("200 OK", "text/html; charset=utf-8",
+                                            self.login_html.replace("__NONCE__", nonce), security))
+            await writer.drain()
+            writer.close()
+            return
+
+        if path.startswith("/api/auth/") and method == "POST":
+            ip = headers.get("x-forwarded-for", peername[0]) if peername[0] in ("127.0.0.1", "::1") else peername[0]
+            await self._handle_auth(writer, path[len("/api/auth/"):], body_data, headers, ip)
+            return
+
+        if path == "/api/billing/availability" and method == "GET":
+            mode = self.billing.mode if self.billing.enabled else "off"
+            writer.write(self.http_response("200 OK", "application/json", json.dumps({"billing": mode})))
+            await writer.drain()
+            writer.close()
+            return
+
+        if path.startswith("/api/billing/") and method == "POST":
+            await self._handle_billing(writer, path[len("/api/billing/"):], body_data, headers)
+            return
 
         if path == "/api/agg/new" and method == "POST":
             if not self._registration_allowed(query):
@@ -488,6 +541,11 @@ echo ""
 
         if path == "/api/sessions" and method == "GET":
             filter_agg_key = query.get("agg_key", "")
+            if self.hosted and filter_agg_key not in agg_keys:
+                writer.write(self.http_response("403 Forbidden", "application/json", "[]"))
+                await writer.drain()
+                writer.close()
+                return
             writer.write(self.http_response("200 OK", "application/json", json.dumps(self._tmate_payloads(filter_agg_key))))
             await writer.drain()
             writer.close()
@@ -574,7 +632,7 @@ echo ""
             return
 
         if path == "/install" and method == "GET":
-            install_script = self._generate_install_script()
+            install_script = self.installer or self._generate_install_script()
             writer.write(self.http_response("200 OK", "text/plain; charset=utf-8", install_script))
             await writer.drain()
             writer.close()
@@ -616,7 +674,7 @@ echo ""
                             "401 Unauthorized",
                             "text/plain",
                             "Authentication required",
-                            {"WWW-Authenticate": 'Basic realm="cc-term"'}
+                            {"WWW-Authenticate": 'Basic realm="ttyx"'}
                         ))
                         await writer.drain()
                         writer.close()
@@ -688,152 +746,160 @@ echo ""
 
         await self._proxy_http(writer, backend_path, backend_port)
 
-    async def _handle_register(self, writer, body_data):
+    @staticmethod
+    def _owner(data):
+        key, secret = data.get("agg_key"), data.get("agg_secret")
+        if not isinstance(key, str) or not isinstance(secret, str) or not secret or not secret.isascii():
+            raise BillingError(403, "invalid agg_key/agg_secret")
+        if not secrets.compare_digest(agg_keys.get(key, ""), secret):
+            raise BillingError(403, "invalid agg_key/agg_secret")
+        return key
+
+    @staticmethod
+    def _mapping_names(owner):
+        # A pending connection reserves a slot briefly. Broken handshakes cannot
+        # reserve a paid slot forever. Connected tunnels are removed on close.
+        now = time.time()
+        for token, info in list(ttyd_sessions.items()):
+            if (info["kind"] == "tunnel" and token not in tunnel_controls
+                    and now - info["created_at"] > 60):
+                ttyd_sessions.pop(token, None)
+        return {item["name"] for table in (tmate_sessions, ttyd_sessions)
+                for item in table.values() if item["agg_key"] == owner}
+
+    def _usage(self, owner):
+        account, group = self.accounts.group(owner) if self.accounts else (owner, {owner})
+        return account, sum(len(self._mapping_names(key)) for key in group)
+
+    async def _handle_auth(self, writer, action, body, headers, ip):
+        status = "200 OK"
         try:
-            data = json.loads(body_data.decode())
-            kind = data.get("kind", "backend")
-            if kind == "tmate":
-                name = data.get("name") or data.get("label")
-                web_url = data.get("web_url", "")
-                if not name or not web_url:
-                    raise ValueError("tmate registration requires name and web_url")
-
-                # agg_key/agg_secret validation
-                req_agg_key = data.get("agg_key", "")
-                req_agg_secret = data.get("agg_secret", "")
-                if not req_agg_key or agg_keys.get(req_agg_key) != req_agg_secret:
-                    writer.write(self.http_response(
-                        "403 Forbidden", "application/json",
-                        json.dumps({"error": "invalid agg_key/agg_secret"}),
-                    ))
-                    await writer.drain()
-                    return
-
-                for token, info in list(tmate_sessions.items()):
-                    if info.get("name") == name:
-                        del tmate_sessions[token]
-
-                token = secrets.token_urlsafe(16)
-                tmate_sessions[token] = {
-                    "kind": "tmate",
-                    "name": name,
-                    "label": data.get("label", name),
-                    "web_url": web_url,
-                    "web_url_readonly": data.get("web_url_readonly", ""),
-                    "ssh_command": data.get("ssh_command", ""),
-                    "ssh_command_readonly": data.get("ssh_command_readonly", ""),
-                    "attached": data.get("attached", "0"),
-                    "windows": data.get("windows", "?"),
-                    "created_at": int(time.time()),
-                    "agg_key": req_agg_key,
-                }
-                writer.write(self.http_response(
-                    "200 OK",
-                    "application/json",
-                    json.dumps({"token": token, "path": f"/{req_agg_key}/{token}"}),
-                ))
-            elif kind == "ttyd":
-                name = data.get("name") or data.get("label")
-                ttyd_port = int(data.get("port", 0))
-                token = data.get("token", "") or secrets.token_hex(12)
-                username = data.get("username", "")
-                password = data.get("password", "")
-                if not name or not ttyd_port:
-                    raise ValueError("ttyd registration requires name and port")
-
-                # agg_key/agg_secret validation
-                req_agg_key = data.get("agg_key", "")
-                req_agg_secret = data.get("agg_secret", "")
-                if not req_agg_key or agg_keys.get(req_agg_key) != req_agg_secret:
-                    writer.write(self.http_response(
-                        "403 Forbidden", "application/json",
-                        json.dumps({"error": "invalid agg_key/agg_secret"}),
-                    ))
-                    await writer.drain()
-                    return
-
-                if token not in ttyd_sessions:
-                    for old_token, info in list(ttyd_sessions.items()):
-                        if info.get("name") == name:
-                            del ttyd_sessions[old_token]
-
-                ttyd_sessions[token] = {
-                    "kind": "ttyd",
-                    "name": name,
-                    "label": data.get("label", name),
-                    "port": ttyd_port,
-                    "attached": data.get("attached", "0"),
-                    "windows": data.get("windows", "?"),
-                    "created_at": int(time.time()),
-                    "username": username,
-                    "password": password,
-                    "protected": bool(username and password),
-                    "agg_key": req_agg_key,
-                }
-                writer.write(self.http_response(
-                    "200 OK",
-                    "application/json",
-                    json.dumps({"token": token, "path": f"/{req_agg_key}/{token}/"}),
-                ))
-            elif kind == "tunnel":
-                name = data.get("name") or data.get("label")
-                token = data.get("token", "") or secrets.token_hex(12)
-                username = data.get("username", "")
-                password = data.get("password", "")
-                if not name:
-                    raise ValueError("tunnel registration requires name")
-
-                # agg_key/agg_secret validation
-                req_agg_key = data.get("agg_key", "")
-                req_agg_secret = data.get("agg_secret", "")
-                if not req_agg_key or agg_keys.get(req_agg_key) != req_agg_secret:
-                    writer.write(self.http_response(
-                        "403 Forbidden", "application/json",
-                        json.dumps({"error": "invalid agg_key/agg_secret"}),
-                    ))
-                    await writer.drain()
-                    return
-
-                if token not in ttyd_sessions:
-                    for old_token, info in list(ttyd_sessions.items()):
-                        if info.get("name") == name:
-                            del ttyd_sessions[old_token]
-                            ctrl = tunnel_controls.pop(old_token, None)
-                            if ctrl:
-                                try:
-                                    ctrl["keepalive"].cancel()
-                                    ctrl["writer"].close()
-                                except Exception:
-                                    pass
-
-                ttyd_sessions[token] = {
-                    "kind": "tunnel",
-                    "name": name,
-                    "label": data.get("label", name),
-                    "port": 0,
-                    "attached": data.get("attached", "0"),
-                    "windows": data.get("windows", "?"),
-                    "created_at": int(time.time()),
-                    "username": username,
-                    "password": password,
-                    "protected": bool(username and password),
-                    "agg_key": req_agg_key,
-                }
-                writer.write(self.http_response(
-                    "200 OK",
-                    "application/json",
-                    json.dumps({"token": token, "path": f"/{req_agg_key}/{token}/"}),
-                ))
-            else:
-                backend_port = int(data["port"])
-                label = data.get("label", "")
-                token = secrets.token_urlsafe(16)
-                backends[token] = {"port": backend_port, "label": label}
-                writer.write(self.http_response(
-                    "200 OK", "application/json", json.dumps({"token": token})
-                ))
+            if not self.accounts:
+                raise BillingError(503, "Account login is not configured on this relay.")
+            if not headers.get("content-type", "").lower().startswith("application/json"):
+                raise BillingError(400, "Expected JSON.")
+            data = json.loads(body)
+            owner = ""
+            if action in ("start", "poll", "cancel", "devices", "logout", "revoke"):
+                if "origin" in headers:
+                    raise BillingError(403, "Run this action from ttyx.")
+                owner = self._owner(data)
+            elif headers.get("origin") != self.billing.origin:
+                raise BillingError(403, "Invalid login origin.")
+            result = await asyncio.to_thread(self.accounts.handle, action, data, owner, ip)
+        except BillingError as exc:
+            status, result = f"{exc.status} Login Error", {"error":str(exc)}
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+            status, result = "400 Bad Request", {"error":"Invalid sign-in request. Please try again."}
         except Exception as exc:
-            writer.write(self.http_response("400 Bad Request", "text/plain", str(exc)))
+            print("[auth]", type(exc).__name__, file=sys.stderr)
+            status, result = "503 Service Unavailable", {"error":"Sign-in failed. Please retry."}
+        writer.write(self.http_response(status, "application/json", json.dumps(result)))
+        await writer.drain()
+        writer.close()
+
+    async def _handle_billing(self, writer, action, body, headers):
+        status = "200 OK"
+        try:
+            if action == "webhook":
+                result = await asyncio.to_thread(self.billing.execute, action, "",
+                                                 body, headers.get("stripe-signature", ""))
+            elif action in ("plan", "checkout", "portal"):
+                data = json.loads(body)
+                owner = self._owner(data)
+                user = self.accounts.session(owner, data, required=action != "plan") if self.accounts else None
+                if action == "plan":
+                    if user:
+                        result = self.billing.plan(user["uid"])
+                        result.update(signed_in=True, display=user["display"], mapped=self._usage(owner)[1])
+                    else:
+                        result = {"plan":"Free", "limit":FREE, "signed_in":False,
+                                  "mapped":len(self._mapping_names(owner))}
+                elif not user:
+                    raise BillingError(401, "Sign in with ttyx login first.")
+                else:
+                    result = await asyncio.to_thread(self.billing.execute, action, user["uid"])
+            else:
+                raise BillingError(404, "Unknown billing action.")
+        except BillingError as exc:
+            status, result = f"{exc.status} Billing Error", {"error": str(exc)}
+        except (AttributeError, KeyError, TypeError, ValueError):
+            status, result = "400 Bad Request", {"error": "Invalid billing request."}
+        except Exception as exc:
+            print("[billing]", type(exc).__name__, file=sys.stderr)
+            status, result = "503 Service Unavailable", {"error": "Billing temporarily unavailable."}
+        writer.write(self.http_response(status, "application/json", json.dumps(result)))
+        await writer.drain()
+        writer.close()
+
+    @staticmethod
+    def _drop_mapping(token):
+        tmate_sessions.pop(token, None)
+        ttyd_sessions.pop(token, None)
+        ctrl = tunnel_controls.pop(token, None)
+        if ctrl:
+            ctrl["keepalive"].cancel()
+            ctrl["writer"].close()
+
+    def _register(self, data):
+        kind = data.get("kind", "backend")
+        if self.hosted and kind != "tunnel":
+            raise BillingError(400, "The hosted relay only accepts reverse tunnels.")
+        if kind == "backend":
+            token = secrets.token_urlsafe(16)
+            backends[token] = {"port": int(data["port"]), "label": data.get("label", "")}
+            return {"token": token}
+        if kind not in ("tmate", "ttyd", "tunnel"):
+            raise BillingError(400, "Invalid session type.")
+        owner = self._owner(data)
+        name = data.get("name") or data.get("label")
+        if not isinstance(name, str) or not name.strip():
+            raise BillingError(400, "Missing session name.")
+        token = secrets.token_urlsafe(16) if kind == "tmate" else data.get("token") or secrets.token_hex(12)
+        current = ttyd_sessions.get(token) or tmate_sessions.get(token)
+        if current and (current["agg_key"] != owner or current["name"] != name):
+            raise BillingError(409, "Registration conflict.")
+        if kind == "tmate":
+            if not data.get("web_url"):
+                raise BillingError(400, "Missing web URL.")
+            item = {k: data.get(k, "") for k in ("web_url", "web_url_readonly", "ssh_command", "ssh_command_readonly")}
+        else:
+            port = int(data["port"]) if kind == "ttyd" else 0
+            if kind == "ttyd" and not 0 < port <= 65535:
+                raise BillingError(400, "Invalid ttyd port.")
+            username, password = data.get("username",""), data.get("password","")
+            item = dict(port=port, username=username, password=password, protected=bool(username and password))
+
+        # No awaits between counting and reserving. Same-name remaps replace
+        # only the requesting owner's registration and never take another slot.
+        names = self._mapping_names(owner)
+        account, mapped = self._usage(owner)
+        limit = self.billing.plan(account)["limit"]
+        if name not in names and mapped >= limit:
+            raise BillingError(429, f"Session limit reached ({limit}). Close a session or run ttyx plan.")
+        for table in (ttyd_sessions, tmate_sessions):
+            for old, info in list(table.items()):
+                if info["agg_key"] == owner and info["name"] == name:
+                    self._drop_mapping(old)
+        item.update(kind=kind, name=name, agg_key=owner, created_at=int(time.time()),
+                    label=data.get("label", name), windows=data.get("windows", "?"),
+                    attached=data.get("attached", "0"))
+        table = tmate_sessions if kind == "tmate" else ttyd_sessions
+        table[token] = item
+        path = f"/{owner}/{token}" + ("" if kind == "tmate" else "/")
+        return {"token":token, "path":path}
+
+    async def _handle_register(self, writer, body_data):
+        status = "200 OK"
+        try:
+            result = self._register(json.loads(body_data))
+        except BillingError as exc:
+            status = {403:"403 Forbidden", 429:"429 Too Many Requests",
+                      409:"409 Conflict"}.get(exc.status, "400 Bad Request")
+            result = {"error":str(exc)}
+        except (AttributeError, KeyError, ValueError, TypeError):
+            status, result = "400 Bad Request", {"error":"Invalid registration."}
+        writer.write(self.http_response(status, "application/json", json.dumps(result)))
         await writer.drain()
         writer.close()
 
@@ -841,24 +907,9 @@ echo ""
         try:
             data = json.loads(body_data.decode())
             token = data.get("token", "")
-            removed = False
-            if token in backends:
-                del backends[token]
-                removed = True
-            if token in tmate_sessions:
-                del tmate_sessions[token]
-                removed = True
-            if token in ttyd_sessions:
-                if ttyd_sessions[token].get("kind") == "tunnel":
-                    ctrl = tunnel_controls.pop(token, None)
-                    if ctrl:
-                        try:
-                            ctrl["keepalive"].cancel()
-                            ctrl["writer"].close()
-                        except Exception:
-                            pass
-                del ttyd_sessions[token]
-                removed = True
+            removed = token in backends or token in tmate_sessions or token in ttyd_sessions
+            backends.pop(token, None)
+            self._drop_mapping(token)
             if removed:
                 writer.write(self.http_response("200 OK", "text/plain", "OK"))
             else:
@@ -929,7 +980,9 @@ echo ""
             log(f"tunnel client disconnected ({token[:8]}...)")
         finally:
             ka_task.cancel()
-            tunnel_controls.pop(token, None)
+            if tunnel_controls.get(token, {}).get("writer") is writer:
+                tunnel_controls.pop(token, None)
+                ttyd_sessions.pop(token, None)
             try:
                 writer.close()
             except Exception:
@@ -1089,7 +1142,7 @@ echo ""
             req += f"Content-Length: {len(body_data)}\r\n"
         req += "Connection: close\r\n\r\n"
 
-        log(f"forwarding {method} {raw_path} through tunnel")
+        log(f"forwarding {method} through tunnel")
         backend_writer.write(req.encode())
         if body_data:
             backend_writer.write(body_data)
@@ -1244,13 +1297,14 @@ echo ""
         )
 
     async def run(self):
-        server = await asyncio.start_server(self.handle_client, "0.0.0.0", self.port)
+        host = os.environ.get("CC_PROXY_BIND", "0.0.0.0")
+        server = await asyncio.start_server(self.handle_client, host, self.port)
         async with server:
             await server.serve_forever()
 
 
 def main():
-    parser = argparse.ArgumentParser(description="cc-term proxy server")
+    parser = argparse.ArgumentParser(description="ttyx proxy server")
     parser.add_argument("--port", type=int, default=9999)
     parser.add_argument("--token", type=str, default="", help="Optional token to protect registration API")
     parser.add_argument("--html", type=str, required=True, help="Aggregate index HTML path")

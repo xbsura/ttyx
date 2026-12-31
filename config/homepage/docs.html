@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Docs — cc-term</title>
+<title>Docs — ttyx</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@400;700&display=swap');
 *{margin:0;padding:0;box-sizing:border-box}
@@ -105,11 +105,11 @@ footer a{color:var(--accent);text-decoration:none}
 <body>
 
 <nav>
-  <a href="/" class="nav-logo">&gt; cc-term</a>
+  <a href="/" class="nav-logo">&gt; ttyx</a>
   <div class="nav-links">
     <a href="/">Home</a>
     <a href="/docs">Docs</a>
-    <a href="https://github.com/xbsura/cc-term" target="_blank">GitHub</a>
+    <a href="https://github.com/xbsura/ttyx" target="_blank">GitHub</a>
   </div>
 </nav>
 
@@ -117,14 +117,17 @@ footer a{color:var(--accent);text-decoration:none}
   <aside class="sidebar">
     <div class="group">Getting Started</div>
     <a href="#install">Installation</a>
+    <a href="#completion">Tab completion</a>
     <a href="#quickstart">Quick Start</a>
     <a href="#requirements">Requirements</a>
     <div class="group">Usage</div>
+    <a href="#terminals">Terminal apps</a>
     <a href="#sessions">Sessions</a>
+    <a href="#plans">Plans &amp; billing</a>
+    <a href="#tokens">Token usage</a>
     <a href="#remote">Remote Access</a>
     <a href="#keyboard">Keyboard Shortcuts</a>
     <a href="#windows">Windows & Panes</a>
-    <a href="#providers">AI Providers</a>
     <div class="group">Server</div>
     <a href="#self-host">Self-Hosting</a>
     <a href="#server-cli">Server CLI</a>
@@ -136,38 +139,51 @@ footer a{color:var(--accent);text-decoration:none}
 
   <main class="content">
     <h1>Documentation</h1>
-    <p>Everything you need to install, configure, and use cc-term.</p>
+    <p>Everything you need to install, configure, and use ttyx.</p>
 
     <!-- ======== Getting Started ======== -->
     <h2 id="install">Installation</h2>
-    <p>cc-term runs on macOS (Intel and Apple Silicon). The installer handles all dependencies via Homebrew.</p>
+    <p>ttyx runs on macOS (Intel and Apple Silicon). The installer automatically confirms Homebrew package installs. macOS may still request administrator authentication.</p>
     <pre><code>curl -fsSL https://ttyd.ink/install | bash</code></pre>
     <p>Or clone and run manually:</p>
-    <pre><code>git clone https://github.com/xbsura/cc-term.git
-cd cc-terminal
+    <pre><code>git clone https://github.com/xbsura/ttyx.git
+cd ttyx
 ./install.sh</code></pre>
-    <div class="note">The installer is idempotent. Run it again anytime to update cc-term without losing your sessions or configuration.</div>
+    <div class="note">Upgrades move ~/.cc-term to ~/.ttyx and leave a compatibility link for running shells. Your session state, history and billing credentials stay together. If both directories exist independently, setup stops before changing either.</div>
+    <p>The installer summarizes five steps. Add <code>--verbose</code> for details. Set <code>NO_COLOR=1</code> for plain output.</p>
+    <pre><code>curl -fsSL https://ttyd.ink/install | bash -s -- --verbose</code></pre>
+    <p>Edited shell, tmux and Vim settings are preserved. Review the corresponding <code>.dist</code> file in <code>~/.ttyx/config</code> for new defaults.</p>
 
     <h3>What gets installed</h3>
     <ul>
-      <li>Homebrew packages: <code>bash</code>, <code>tmux</code>, <code>vim</code>, <code>bat</code>, <code>btop</code>, <code>duf</code>, <code>tig</code>, <code>lazygit</code>, <code>qrencode</code>, <code>python@3</code></li>
-      <li>iTerm2 (via Homebrew Cask)</li>
+      <li>Homebrew packages: <code>bash</code>, <code>tmux</code>, <code>ttyd</code>, <code>vim</code>, <code>bat</code>, <code>btop</code>, <code>duf</code>, <code>tig</code>, <code>lazygit</code>, <code>qrencode</code>, <code>python</code> (existing Homebrew Python 3.9+ is reused)</li>
+      <li>Uses an installed terminal. macOS Terminal is included with your Mac.</li>
       <li>Tmux Plugin Manager (TPM) with tmux-resurrect and tmux-continuum</li>
-      <li>Everything installs under <code>~/.cc-term</code> &mdash; your existing shell/tmux/vim configs are untouched.</li>
+      <li>Files live in <code>~/.ttyx</code>. Setup adds a guarded completion loader to your Bash and Zsh startup files.</li>
     </ul>
+
+    <p>Upgrading from <code>cc-term</code>? The old command still works. Both names share your settings and existing tmux sessions.</p>
+    <h2 id="completion">Tab completion</h2>
+    <p>New interactive Bash and Zsh windows, including ttyx shells, load completion automatically. Type a prefix and press Tab. If there are several matches, press Tab again to list them.</p>
+    <pre><code>ttyx tok&lt;Tab&gt;              # token
+ttyx --terminal gh&lt;Tab&gt;    # ghostty
+ttyx -r wo&lt;Tab&gt;            # running sessions starting with wo
+ttyx work -- &lt;Tab&gt;         # commands on this Mac</code></pre>
+    <p>To enable it in an already open shell, run <code>source ~/.ttyx/config/completion.sh</code>. No restart is needed for new shells. The legacy <code>cc-term</code> command uses the same suggestions.</p>
+    <p>Setup appends one line marked <code># ttyx tab completion</code> to <code>~/.bashrc</code>, the first Bash login profile and <code>.zshrc</code>. To skip adding those lines, install with <code>bash -s -- --no-completion</code>. This leaves completion inside ttyx enabled.</p>
 
     <h2 id="quickstart">Quick Start</h2>
     <pre><code># Launch default session
-cc-term
+ttyx
 
 # Launch a named session
-cc-term myproject
+ttyx myproject
 
 # Enable remote access (inside a session window)
-cc-term -r
+ttyx -r
 
 # List all sessions
-cc-term -ls</code></pre>
+ttyx -ls</code></pre>
 
     <h2 id="requirements">Requirements</h2>
     <table>
@@ -179,50 +195,107 @@ cc-term -ls</code></pre>
     </table>
 
     <!-- ======== Usage ======== -->
+    <h2 id="terminals">Terminal apps</h2>
+    <p>ttyx auto-detects the terminal you are running in. If it cannot identify it, ttyx tries iTerm2 and then macOS Terminal. No extra terminal app is required.</p>
+    <pre><code>ttyx terminals             # Show supported and installed apps
+ttyx terminals -i          # Install all missing third-party apps
+ttyx --terminal terminal work
+ttyx --terminal ghostty work -r -- codex
+ttyx --terminal wezterm recover
+export TTYX_TERMINAL=kitty</code></pre>
+    <p>Listing apps makes no changes. The <code>-i</code> option uses Homebrew to install every missing supported third-party terminal. It skips installed apps and macOS Terminal.</p>
+    <p>Use <code>auto</code>, <code>iterm2</code>, <code>terminal</code>, <code>ghostty</code>, <code>wezterm</code>, <code>kitty</code> or <code>alacritty</code>. A command-line choice overrides TTYX_TERMINAL. Switch apps without creating another session by opening the same name. macOS Terminal opens a single-use .command file. iTerm2 opens a new tab and may request macOS Automation permission.</p>
+    <p>See the official launch references for <a href="https://iterm2.com/documentation-scripting.html">iTerm2</a>, <a href="https://support.apple.com/guide/terminal/trml1003/mac">Terminal</a>, <a href="https://ghostty.org/docs/config/reference#initial-command">Ghostty</a>, <a href="https://wezterm.org/cli/start.html">WezTerm</a>, <a href="https://sw.kovidgoyal.net/kitty/invocation/">kitty</a> and <a href="https://alacritty.org/cmd-alacritty.html">Alacritty</a>.</p>
     <h2 id="sessions">Sessions</h2>
-    <p>Sessions are persistent tmux sessions managed by cc-term. Each session opens in a new iTerm2 tab.</p>
+    <p>Sessions are persistent tmux sessions managed by ttyx. Each session opens in the selected terminal app.</p>
     <pre><code># Open default "main" session
-cc-term
+ttyx
 
 # Open named session
-cc-term myproject
+ttyx myproject
 
 # Open multiple sessions at once
-cc-term api,frontend,worker
+ttyx api,frontend,worker
 
 # List sessions
-cc-term -ls
+ttyx -ls
 
 # Delete a session
-cc-term -delete myproject</code></pre>
+ttyx -delete myproject</code></pre>
     <div class="note">Sessions survive terminal crashes, disconnects, and reboots (via tmux-resurrect + tmux-continuum). They auto-save every 10 minutes.</div>
 
+    <h3>Start any CLI</h3>
+    <p>Install your preferred command first. ttyx runs it in a new tmux session in the current directory. Reusing the same session name reattaches without executing the command again.</p>
+    <pre><code>ttyx work -- codex
+ttyx review -- claude
+ttyx project -- t3
+ttyx agent -- pai
+ttyx test -- pi
+ttyx logs -- tail -f app.log</code></pre>
+    <p>Use your actual executable name after <code>--</code>. Mapping shares the terminal, including commands and output. Desktop windows and web apps such as the T3 UI are separate.</p>
+    <h2 id="plans">Plans &amp; billing</h2>
+    <p>Use Free without an account. Each Mac can run five local sessions on Free or 99 on Pro. Signed-in devices share a remote mapping limit of five or 99. Opening an existing mapping on your phone uses no extra slot.</p>
+    <pre><code>ttyx plan      # Show your account, plan and session count
+ttyx upgrade   # Sign in if needed, then open Stripe Checkout
+ttyx billing   # Manage payments or cancel through Stripe</code></pre>
+    <h3 id="account">Sign in on a Mac</h3>
+    <p>When you run <code>ttyx login</code> or <code>ttyx upgrade</code>, your browser opens a pairing page. Enter the eight digits from your own terminal within five minutes. Check the device name. On your first visit, choose “Create a new passkey account” and save it in a synced password manager. Choose “Sign in with a passkey” on other devices and use the same passkey. A new passkey account has its own subscription.</p>
+    <p>Sign-in alone never charges you. If you started with <code>ttyx upgrade</code>, the CLI opens Stripe after sign-in. Confirm payment there. Signed-out devices show Free. Sign in with the original account to restore Pro.</p>
+    <pre><code>ttyx login                 # Pair this Mac
+ttyx whoami                # Show the signed-in account
+ttyx devices               # List signed-in devices
+ttyx devices --revoke ID   # Sign out a device
+ttyx logout                # Sign out on this Mac</code></pre>
+    <p>On first sign-in, an existing installation’s Stripe customer and subscription move to your account. Sign in first on the Mac that originally started checkout. Keep your passkey and <code>~/.ttyx/run/</code> private. Device sign-in lasts 90 days. Signing out does not cancel a subscription, stop an existing session or disable its links. Use <code>ttyx -server -stop</code> on the host to stop remote access.</p>
+    <p>Pro renews monthly unless canceled. Check <code>ttyx plan</code> after payment. Creating a sixth session requires an online Pro check. Existing sessions stay open if your plan expires. End a session with <code>ttyx -delete NAME</code> when you are finished with it. Closing a browser tab only disconnects that viewer.</p>
+    <h2 id="tokens">Local token usage</h2>
+    <pre><code>ttyx token                    # Today
+ttyx token --days 7           # Daily breakdown and total token trend
+ttyx token --days 30 --json   # Exact counts as JSON</code></pre>
+    <p>The default report covers today in your local time zone. Each active agent gets one row across all projects. It reads Codex sessions and archives, Claude Code projects and Pi sessions on this Mac. Use CODEX_HOME, CLAUDE_CONFIG_DIR or PI_CODING_AGENT_DIR for custom log roots.</p>
+    <p>Totals include fresh input, cache reads and writes, and output. Reasoning is included in output. These are usage counts, not a bill. T3 and PAI activity is counted only if the underlying tool writes a supported log. Logs stay local.</p>
+    <p>Multi-day reports show input, output, cache reads, cache writes and total tokens for each local date. The line chart plots each day’s total across all agents and highlights the peak. Dates without recorded activity count as zero. Today includes usage so far. JSON keeps the original <code>daily</code> totals and adds per-day counts in <code>daily_breakdown</code>.</p>
+    <p>Input excludes cache reads and writes. Narrow terminals may abbreviate counts. The table follows COLORFGBG when available. Set <code>TTYX_THEME=light</code> or <code>TTYX_THEME=dark</code> to choose a palette. Use <code>NO_COLOR=1</code> for plain text. The older <code>ttyx tokens</code> command still works.</p>
     <h2 id="remote">Remote Access</h2>
     <p>Share any session over the web. Access from your phone, tablet, or another computer.</p>
 
+    <pre><code># Start and map a new session
+ttyx work -r -- codex
+
+# Map an existing ttyx session without opening a tab
+ttyx work -r</code></pre>
+    <p>Open the printed link from your other device. Keep the Mac awake and connected. Anyone with the link can control the terminal unless you set credentials. Treat the link as a secret.</p>
     <h3>Enable remote for the current session</h3>
-    <p>Inside a cc-term tmux window, run:</p>
-    <pre><code>cc-term -r</code></pre>
-    <p>This registers the current session with the proxy server and gives you a URL + QR code.</p>
+    <p>Inside a ttyx tmux window, run:</p>
+    <pre><code>ttyx -r</code></pre>
+    <p>Each successful run prints both the session URL and the aggregate URL for the session list. Inside tmux, repeat <code>ttyx -r</code> to see the existing links without replacing them. Keep both links private.</p>
 
     <h3>Enable remote from outside tmux</h3>
     <pre><code># Register a specific session
-cc-term myproject -r
+ttyx myproject -r
 
-# Register all sessions
-cc-term -r
+# Register all non-private sessions
+ttyx -r
 
 # Register with password protection
-cc-term myproject -r -u admin -p secret
+ttyx myproject -r -u admin -p secret
 
 # Register as private (hidden from aggregate page)
-cc-term myproject -r -s</code></pre>
+ttyx myproject -r -s</code></pre>
 
+    <h3 id="colors">Remote terminal colors</h3>
+    <p>Remote color import currently supports iTerm2 profiles only. When a mapping starts, ttyx reads the iTerm2 profile named by ITERM_PROFILE or the default profile. It uses your Mac’s appearance for profiles with separate light and dark palettes. Only the colors are sent to the terminal. If the profile is unavailable, ttyx uses its built-in theme.</p>
+    <pre><code># Follow iTerm2 and set the remote font size in pixels
+TTYX_FONT_SIZE=16 ttyx work -r
+
+# Pick a specific profile and its dark palette
+TTYX_ITERM_PROFILE="Default" TTYX_THEME=dark ttyx work -r</code></pre>
+    <p>TTYX_THEME accepts auto, light, dark or default (the original ttyx palette). TTYX_FONT_SIZE accepts 8–64 and defaults to 14. Re-mapping replaces the link and disconnects existing viewers. Include the same authentication options if the session was password protected. Your tmux session keeps running.</p>
     <h3>Status indicator</h3>
     <p>When a session is registered for remote access, the tmux status bar shows a green <strong>R</strong> on the far right. If the tunnel connection drops, it turns red.</p>
 
     <h3>Stop remote access</h3>
-    <pre><code>cc-term -server -stop</code></pre>
+    <pre><code>ttyx -server -stop</code></pre>
 
     <h2 id="keyboard">Keyboard Shortcuts</h2>
     <p>The tmux prefix key is <code>Ctrl+A</code> (not the default Ctrl+B).</p>
@@ -258,71 +331,53 @@ cc-term myproject -r -s</code></pre>
 # F5    - horizontal split
 # F6    - vertical split</code></pre>
 
-    <h2 id="providers">AI Providers</h2>
-    <p>cc-term can manage AI provider API keys for Claude Code and other tools.</p>
-    <pre><code># List providers
-cc-term -p -ls
-
-# Add a new provider
-cc-term -p -new -api https://api.example.com -key sk-xxx
-
-# Edit a provider
-cc-term -p -edit &lt;id&gt; -key sk-newkey
-
-# Delete a provider
-cc-term -p -delete &lt;id&gt;</code></pre>
-
-    <!-- ======== Server ======== -->
     <h2 id="self-host">Self-Hosting</h2>
-    <p>By default, cc-term tunnels through <code>ttyd.ink</code>. You can run your own proxy server instead.</p>
-    <pre><code># Start local proxy server
-cc-term -server --port 9999
-
-# Register sessions against your local server
-cc-term -r --local
-
-# Or specify a custom host via environment variables
-export CC_PROXY_HOST=my-server.example.com
-export CC_PROXY_PORT=443
-export CC_PROXY_PROTOCOL=https
-cc-term -r</code></pre>
-    <div class="warn">Self-hosted mode requires a publicly accessible server if you want to access sessions from outside your network. See the deploy guide on GitHub for nginx and systemd configuration.</div>
+    <p>By default, ttyx tunnels through <code>ttyd.ink</code>. You can run your own proxy server instead.</p>
+    <p>Follow the <a href="https://github.com/xbsura/ttyx#self-host-a-relay">private relay guide</a> to start the relay with Docker Compose and Caddy. From an allowed network, replace the hostname below with your own.</p>
+    <pre><code>CC_PROXY_HOST=relay.example.com CC_PROXY_PORT=443 ttyx work -r</code></pre>
+    <div class="warn">Check the printed hostname before using the link. Keep the relay private and allow only trusted client addresses.</div>
 
     <h2 id="server-cli">Server CLI</h2>
     <table>
       <tr><th>Command</th><th>Description</th></tr>
-      <tr><td><code>cc-term -server</code></td><td>Start the proxy server (foreground)</td></tr>
-      <tr><td><code>cc-term -server -b</code></td><td>Start in background</td></tr>
-      <tr><td><code>cc-term -server --port 8080</code></td><td>Custom port</td></tr>
-      <tr><td><code>cc-term -server --token mysecret</code></td><td>Require token for registration API</td></tr>
-      <tr><td><code>cc-term -server -stop</code></td><td>Stop all server processes</td></tr>
+      <tr><td><code>ttyx -server</code></td><td>Start the proxy server (foreground)</td></tr>
+      <tr><td><code>ttyx -server -b</code></td><td>Start in background</td></tr>
+      <tr><td><code>ttyx -server --port 8080</code></td><td>Custom port</td></tr>
+      <tr><td><code>ttyx -server --token mysecret</code></td><td>Require token for registration API</td></tr>
+      <tr><td><code>ttyx -server -stop</code></td><td>Stop all server processes</td></tr>
     </table>
 
     <!-- ======== Reference ======== -->
     <h2 id="cli-ref">CLI Reference</h2>
     <table>
       <tr><th>Command</th><th>Description</th></tr>
-      <tr><td><code>cc-term</code></td><td>Open default "main" session</td></tr>
-      <tr><td><code>cc-term &lt;name&gt;</code></td><td>Open or create named session</td></tr>
-      <tr><td><code>cc-term -new &lt;name&gt;</code></td><td>Force create new session</td></tr>
-      <tr><td><code>cc-term -ls</code></td><td>List all tmux sessions</td></tr>
-      <tr><td><code>cc-term -delete &lt;name&gt;</code></td><td>Delete a session</td></tr>
-      <tr><td><code>cc-term -r</code></td><td>Enable remote (in-session: current; outside: all)</td></tr>
-      <tr><td><code>cc-term &lt;name&gt; -r</code></td><td>Open session + enable remote</td></tr>
-      <tr><td><code>cc-term -r -q</code></td><td>Remote without QR code</td></tr>
-      <tr><td><code>cc-term -r -s</code></td><td>Register as private session</td></tr>
-      <tr><td><code>cc-term -r -u user -p pass</code></td><td>Remote with auth</td></tr>
-      <tr><td><code>cc-term -server</code></td><td>Start proxy server</td></tr>
-      <tr><td><code>cc-term -server -stop</code></td><td>Stop proxy server</td></tr>
-      <tr><td><code>cc-term -p -ls</code></td><td>List AI providers</td></tr>
-      <tr><td><code>cc-term -h</code></td><td>Show help</td></tr>
-      <tr><td><code>cc-term -hh</code></td><td>Show detailed help</td></tr>
+      <tr><td><code>ttyx</code></td><td>Open default "main" session</td></tr>
+      <tr><td><code>ttyx &lt;name&gt;</code></td><td>Open or create named session</td></tr>
+      <tr><td><code>ttyx -new &lt;name&gt;</code></td><td>Force create new session</td></tr>
+      <tr><td><code>ttyx -ls</code></td><td>List all tmux sessions</td></tr>
+      <tr><td><code>ttyx -delete &lt;name&gt;</code></td><td>Delete a session</td></tr>
+      <tr><td><code>ttyx -r</code></td><td>Show session links and user links. Outside tmux, map all non-private sessions.</td></tr>
+      <tr><td><code>ttyx &lt;name&gt; -r</code></td><td>Enable remote access to a named session. Create it if needed.</td></tr>
+      <tr><td><code>ttyx -r -q</code></td><td>Remote without QR code</td></tr>
+      <tr><td><code>ttyx -r -s</code></td><td>Register as private session</td></tr>
+      <tr><td><code>ttyx -r -u user -p pass</code></td><td>Remote with auth</td></tr>
+      <tr><td><code>ttyx -server</code></td><td>Start proxy server</td></tr>
+      <tr><td><code>ttyx -server -stop</code></td><td>Stop proxy server</td></tr>
+      <tr><td><code>ttyx login</code> · <code>ttyx logout</code></td><td>Sign in or sign out on this Mac</td></tr>
+      <tr><td><code>ttyx whoami</code> · <code>ttyx devices</code></td><td>Show your account or manage devices</td></tr>
+      <tr><td><code>ttyx plan</code></td><td>Session usage and limit</td></tr>
+      <tr><td><code>ttyx upgrade</code></td><td>Start Pro checkout</td></tr>
+      <tr><td><code>ttyx billing</code></td><td>Manage subscriptions</td></tr>
+      <tr><td><code>ttyx terminals [-i]</code></td><td>List supported terminals. Add -i to install missing apps.</td></tr>
+      <tr><td><code>ttyx token</code></td><td>Show today’s token usage by agent.</td></tr>
+      <tr><td><code>ttyx -h</code></td><td>Show help</td></tr>
+      <tr><td><code>ttyx -hh</code></td><td>Show detailed help</td></tr>
     </table>
 
     <h2 id="files">File Structure</h2>
-    <pre><code>~/.cc-term/
+    <pre><code>~/.ttyx/
 ├── bin/                  # Executables
-│   ├── cc-term           # Main CLI
+│   ├── ttyx              # Main CLI
 │   ├── _cc-term-core     # Core logic
 │   ├── cc-proxy-server.py
 │   ├── cc-tunnel-client.py
@@ -333,30 +388,35 @@ cc-term -r</code></pre>
 │   ├── vimrc              # Vim config
 │   ├── remote/            # Remote server HTML
 │   └── ttyd/              # Web terminal UI
-├── providers/             # Provider scripts
-├── providers.json         # AI provider config
 ├── run/                   # PID files, runtime state
 ├── state/                 # Session state
 ├── tmux/plugins/          # TPM plugins
 └── venv/                  # Isolated Python venv</code></pre>
 
     <h2 id="uninstall">Uninstall</h2>
-    <p>cc-term is fully self-contained. To remove it:</p>
+    <p>Remove lines marked <code># ttyx tab completion</code> from your shell startup files if you no longer want the loaders. They are inactive when the completion file is absent.</p>
+    <p>Cancel any subscription with <code>ttyx billing</code> before uninstalling. Deleting local files does not cancel Stripe payments.</p>
     <pre><code># Stop any running processes
-cc-term -server -stop
+ttyx -server -stop
 
-# Remove the installation directory
-rm -rf ~/.cc-term
+# Remove the compatibility link only if it points to ttyx
+if [ "$(readlink "$HOME/.cc-term")" = "$HOME/.ttyx" ]; then unlink "$HOME/.cc-term"; fi
+
+# Remove the installation directory after backing up credentials and session state
+rm -rf ~/.ttyx
 
 # Remove the symlink
-rm -f $(brew --prefix)/bin/cc-term</code></pre>
+for name in ttyx cc-term; do
+    link="$(brew --prefix)/bin/$name"
+    if [ "$(readlink "$link")" = "$HOME/.ttyx/bin/$name" ]; then rm "$link"; fi
+done</code></pre>
     <div class="note">This does not uninstall Homebrew packages (tmux, vim, etc.) that may be used by other tools. Remove those manually if desired.</div>
 
   </main>
 </div>
 
 <footer>
-  <p>cc-term docs &mdash; <a href="/">Home</a> &middot; <a href="https://github.com/xbsura/cc-term">GitHub</a></p>
+  <p>ttyx docs &mdash; <a href="/">Home</a> &middot; <a href="https://github.com/xbsura/ttyx">GitHub</a></p>
 </footer>
 
 </body>

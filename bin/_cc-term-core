@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # ============================================================
-# cc-term — AI coding terminal environment for macOS
+# ttyx — AI coding terminal environment for macOS
 # ============================================================
 
-CC_HOME="$HOME/.cc-term"
+CC_HOME="$HOME/.ttyx"
 CC_PYTHON="$CC_HOME/venv/bin/python"
 BASH_PROFILE="$CC_HOME/config/bash_profile"
 REMOTE_SERVER="$CC_HOME/bin/cc-remote-server.py"
@@ -11,7 +11,6 @@ RELAY_SERVER="$CC_HOME/bin/cc-relay-server.py"
 PROXY_SERVER="$CC_HOME/bin/cc-proxy-server.py"
 TUNNEL_CLIENT="$CC_HOME/bin/cc-tunnel-client.py"
 STATE_MANAGER="$CC_HOME/bin/cc-state-manager.py"
-PROVIDER_MANAGER="$CC_HOME/bin/cc-provider-manager.py"
 REMOTE_PID_DIR="$CC_HOME/run"
 PRIVATE_SESSIONS_FILE="$CC_HOME/run/private_sessions"
 DEFAULT_PROXY_HOST="${CC_PROXY_HOST:-ttyd.ink}"
@@ -29,18 +28,10 @@ BOLD='\033[1m'
 DIM='\033[2m'
 NC='\033[0m'
 
-info()  { echo -e "${CYAN}[cc-term]${NC} $*"; }
-ok()    { echo -e "${GREEN}[cc-term]${NC} $*"; }
-warn()  { echo -e "${YELLOW}[cc-term]${NC} $*"; }
-err()   { echo -e "${RED}[cc-term]${NC} $*" >&2; }
-
-usage() {
-    echo ""
-    echo -e "${BOLD}cc-term${NC} — The best Claude Code CLI dev tool for macOS"
-    echo ""
-    echo -e "${BOLD}Usage:${NC}  cc-term -h | cc-term -hh (detailed)"
-    echo ""
-}
+info()  { echo -e "${CYAN}[ttyx]${NC} $*"; }
+ok()    { echo -e "${GREEN}[ttyx]${NC} $*"; }
+warn()  { echo -e "${YELLOW}[ttyx]${NC} $*"; }
+err()   { echo -e "${RED}[ttyx]${NC} $*" >&2; }
 
 # ----------------------------------------------------------
 # Helpers
@@ -56,83 +47,12 @@ get_local_ip() {
 get_or_create_agg_credentials() {
     local proxy_host="$1"
     local proxy_port="$2"
-    local cred_file="$CC_HOME/run/agg_credentials.json"
-    local host_key="${proxy_host}:${proxy_port}"
-    mkdir -p "$REMOTE_PID_DIR"
-
-    # Try to read existing credentials for this host:port
-    local existing
-    existing=$(HOST_KEY="$host_key" CRED_FILE="$cred_file" "$CC_PYTHON" -c "
-import json, os
-try:
-    with open(os.environ['CRED_FILE']) as f:
-        data = json.load(f)
-    entry = data.get(os.environ['HOST_KEY'], {})
-    if entry.get('agg_key') and entry.get('agg_secret'):
-        print(entry['agg_key'] + '|' + entry['agg_secret'])
-    else:
-        print('')
-except Exception:
-    print('')
-" 2>/dev/null)
-
-    if [[ -n "$existing" ]]; then
-        AGG_KEY="${existing%%|*}"
-        AGG_SECRET="${existing#*|}"
-        return 0
-    fi
-
-    # Request new credentials from server
-    local result
-    result=$(PROXY_HOST="$proxy_host" PROXY_PORT="$proxy_port" "$CC_PYTHON" -c "
-import http.client, json, os, sys, ssl
-try:
-    host = os.environ['PROXY_HOST']
-    port = int(os.environ['PROXY_PORT'])
-    if port == 443:
-        conn = http.client.HTTPSConnection(host, port, timeout=10, context=ssl._create_unverified_context())
-    else:
-        conn = http.client.HTTPConnection(host, port, timeout=10)
-    conn.request('POST', '/api/agg/new', '', {'Content-Type': 'application/json'})
-    resp = conn.getresponse()
-    raw = resp.read().decode()
-    conn.close()
-    if resp.status != 200:
-        print('', file=sys.stderr)
-        sys.exit(1)
-    data = json.loads(raw)
-    print(data['agg_key'] + '|' + data['agg_secret'])
-except Exception as exc:
-    print(str(exc), file=sys.stderr)
-    sys.exit(1)
-" 2>/dev/null)
-
-    if [[ $? -ne 0 || -z "$result" ]]; then
-        err "Failed to obtain aggregate credentials from ${proxy_host}:${proxy_port}"
-        return 1
-    fi
-
-    AGG_KEY="${result%%|*}"
-    AGG_SECRET="${result#*|}"
-
-    # Save to credentials file
-    HOST_KEY="$host_key" AGG_KEY="$AGG_KEY" AGG_SECRET="$AGG_SECRET" CRED_FILE="$cred_file" "$CC_PYTHON" -c "
-import json, os
-cred_file = os.environ['CRED_FILE']
-try:
-    with open(cred_file) as f:
-        data = json.load(f)
-except Exception:
-    data = {}
-data[os.environ['HOST_KEY']] = {
-    'agg_key': os.environ['AGG_KEY'],
-    'agg_secret': os.environ['AGG_SECRET'],
-}
-with open(cred_file, 'w') as f:
-    json.dump(data, f, indent=2)
-" >/dev/null 2>&1
-
-    return 0
+    local pair
+    pair=$(CC_PROXY_HOST="$proxy_host" CC_PROXY_PORT="$proxy_port" \
+        CC_REFRESH_CREDENTIALS="${CC_REFRESH_CREDENTIALS:-0}" \
+        "$CC_PYTHON" "$CC_HOME/bin/ttyx_plan.py" credentials) || return 1
+    AGG_KEY="${pair%%|*}"
+    AGG_SECRET="${pair#*|}"
 }
 
 show_qr() {
@@ -172,10 +92,8 @@ remove_private_session() {
 
 delete_session() {
     local session_name="$1"
-    local proxy_port="${2:-9999}"
-
     if [[ -z "$session_name" ]]; then
-        err "Usage: cc-term -delete <name>"
+        err "Usage: ttyx -delete <name>"
         return 1
     fi
 
@@ -184,7 +102,7 @@ delete_session() {
         return 1
     fi
 
-    stop_ttyd_registration "$session_name" "$proxy_port" >/dev/null 2>&1 || true
+    stop_ttyd_registration "$session_name" >/dev/null 2>&1 || true
     remove_private_session "$session_name"
 
     if tmux -L cc-term kill-session -t "$session_name" 2>/dev/null; then
@@ -194,24 +112,6 @@ delete_session() {
 
     err "Failed to delete session: $session_name"
     return 1
-}
-
-
-unregister_proxy_token() {
-    local token="$1"
-    local proxy_port="${2:-9999}"
-    [[ -z "$token" ]] && return 0
-    TOKEN="$token" PROXY_PORT="$proxy_port" "$CC_PYTHON" -c "
-import http.client, json, os
-try:
-    conn = http.client.HTTPConnection('localhost', int(os.environ['PROXY_PORT']), timeout=3)
-    body = json.dumps({'token': os.environ['TOKEN']})
-    conn.request('POST', '/api/unregister', body, {'Content-Type': 'application/json'})
-    conn.getresponse().read()
-    conn.close()
-except Exception:
-    pass
-" >/dev/null 2>&1
 }
 
 
@@ -242,33 +142,16 @@ ttyd_meta_path() {
 
 stop_ttyd_registration() {
     local session_name="$1"
-    local proxy_port="${2:-9999}"
-    local meta_file info token ttyd_pid tunnel_pid
+    local meta_file
     meta_file=$(ttyd_meta_path "$session_name")
     [[ -f "$meta_file" ]] || return 0
-
-    info=$(META_FILE="$meta_file" "$CC_PYTHON" -c "
-import json, os
-try:
-    with open(os.environ['META_FILE']) as f:
-        data = json.load(f)
-    print('%s|%s|%s' % (data.get('token', ''), data.get('pid', ''), data.get('tunnel_pid', '')))
-except Exception:
-    print('||')
-")
-    token=${info%%|*}
-    local rest=${info#*|}
-    ttyd_pid=${rest%%|*}
-    tunnel_pid=${rest#*|}
-
-    unregister_proxy_token "$token" "$proxy_port"
-    if [[ -n "$ttyd_pid" ]]; then
-        kill "$ttyd_pid" 2>/dev/null || true
-    fi
-    if [[ -n "$tunnel_pid" && "$tunnel_pid" != "0" ]]; then
-        kill "$tunnel_pid" 2>/dev/null || true
-    fi
+    "$CC_PYTHON" "$CC_HOME/bin/ttyx_plan.py" stop "$meta_file" || return 1
     rm -f "$meta_file"
+}
+
+print_remote_urls() {
+    printf '  %bURL:%b       %b%s%b\n' "$BOLD" "$NC" "$CYAN" "$1" "$NC"
+    printf '  %bAggregate:%b %b%s%b\n' "$BOLD" "$NC" "$CYAN" "$2" "$NC"
 }
 
 register_ttyd_session() {
@@ -292,7 +175,7 @@ register_ttyd_session() {
     fi
 
     mkdir -p "$REMOTE_PID_DIR"
-    stop_ttyd_registration "$session_name" "$proxy_port" >/dev/null 2>&1 || true
+    stop_ttyd_registration "$session_name" >/dev/null 2>&1 || true
 
     meta_file=$(ttyd_meta_path "$session_name")
     ttyd_port=$(find_free_port 17681)
@@ -310,14 +193,20 @@ register_ttyd_session() {
         return 1
     fi
 
-    ttyd -W -p "$ttyd_port" \
+    # Only pass color values to ttyd. The iTerm2 profile stays on the Mac.
+    local theme font_size
+    theme=$("$CC_PYTHON" "$CC_HOME/bin/cc-theme.py" 2>/dev/null) || theme="$TTYD_THEME"
+    font_size="${TTYX_FONT_SIZE:-14}"
+    [[ "$font_size" =~ ^([89]|[1-5][0-9]|6[0-4])$ ]] || font_size=14
+
+    ttyd -i 127.0.0.1 -W -p "$ttyd_port" \
         --base-path "/${AGG_KEY}/${token}" \
         -t cursorStyle=bar \
         -t cursorBlink=true \
-        -t fontSize=14 \
+        -t "fontSize=$font_size" \
         -t "fontFamily=MesloLGS NF,Menlo,monospace" \
-        -t "theme=${TTYD_THEME}" \
-        tmux -L cc-term -f "$CC_HOME/config/tmux.conf" new-session -A -s "$session_name" \
+        -t "theme=${theme:-$TTYD_THEME}" \
+        tmux -L cc-term -f "$CC_HOME/config/tmux.conf" attach-session -t "=$session_name" \
         >/dev/null 2>&1 &
 
     ttyd_pid=$!
@@ -355,7 +244,7 @@ try:
     port = int(os.environ['PROXY_PORT'])
 
     if port == 443:
-        conn = http.client.HTTPSConnection(host, port, timeout=10, context=ssl._create_unverified_context())
+        conn = http.client.HTTPSConnection(host, port, timeout=10, context=ssl.create_default_context())
     else:
         conn = http.client.HTTPConnection(host, port, timeout=10)
 
@@ -363,6 +252,11 @@ try:
     resp = conn.getresponse()
     raw = resp.read().decode()
     conn.close()
+    if resp.status == 429:
+        print(json.loads(raw)['error'])
+        sys.exit(49)
+    if resp.status == 403 and 'invalid agg_key/agg_secret' in raw:
+        sys.exit(43)
     if resp.status != 200:
         print(raw, file=sys.stderr)
         sys.exit(1)
@@ -372,7 +266,19 @@ except Exception as exc:
     sys.exit(1)
 " 2>/dev/null)
 
-    if [[ $? -ne 0 || -z "$register_result" ]]; then
+    local status=$?
+    if [[ "$status" == 49 ]]; then
+        kill "$ttyd_pid" 2>/dev/null || true
+        err "$register_result"
+        return 1
+    fi
+    if [[ "$status" == 43 && "${CC_REFRESH_CREDENTIALS:-0}" != 1 ]]; then
+        kill "$ttyd_pid" 2>/dev/null || true
+        info "Refreshing registration after relay migration..."
+        CC_REFRESH_CREDENTIALS=1 register_ttyd_session "$@"
+        return $?
+    fi
+    if [[ "$status" -ne 0 || -z "$register_result" ]]; then
         err "Failed to register '$session_name' with proxy server at ${proxy_host}:${proxy_port}"
         kill "$ttyd_pid" 2>/dev/null || true
         return 1
@@ -396,12 +302,11 @@ except Exception as exc:
             tunnel_server="ws://${proxy_host}:${proxy_port}"
         fi
         info "Starting tunnel to $proxy_host..."
-        "$CC_PYTHON" "$TUNNEL_CLIENT" \
+        CC_TUNNEL_AGG_SECRET="$AGG_SECRET" CC_TUNNEL_USER="$username" CC_TUNNEL_PASSWORD="$password" "$CC_PYTHON" "$TUNNEL_CLIENT" \
             --server "$tunnel_server" \
             --token "$token" \
             --local-port "$ttyd_port" \
             --agg-key "$AGG_KEY" \
-            --agg-secret "$AGG_SECRET" \
             --name "$session_name" \
             >/dev/null 2>&1 &
         tunnel_pid=$!
@@ -413,8 +318,9 @@ except Exception as exc:
         fi
     fi
 
-    META_FILE="$meta_file" SESSION_NAME="$session_name" TOKEN="$token" PID="$ttyd_pid" TTYD_PORT="$ttyd_port" WINDOWS="$windows" ATTACHED="$attached" PROXY_PATH="$proxy_path" TUNNEL_PID="${tunnel_pid:-0}" AGG_KEY="$AGG_KEY" "$CC_PYTHON" -c "
+    PROXY_HOST="$proxy_host" PROXY_PORT="$proxy_port" META_FILE="$meta_file" SESSION_NAME="$session_name" TOKEN="$token" PID="$ttyd_pid" TTYD_PORT="$ttyd_port" WINDOWS="$windows" ATTACHED="$attached" PROXY_PATH="$proxy_path" TUNNEL_PID="${tunnel_pid:-0}" AGG_KEY="$AGG_KEY" "$CC_PYTHON" -c "
 import json, os
+os.umask(0o077)
 with open(os.environ['META_FILE'], 'w') as f:
     json.dump({
         'session_name': os.environ['SESSION_NAME'],
@@ -424,6 +330,8 @@ with open(os.environ['META_FILE'], 'w') as f:
         'windows': os.environ['WINDOWS'],
         'attached': os.environ['ATTACHED'],
         'proxy_path': os.environ['PROXY_PATH'],
+        'proxy_host': os.environ['PROXY_HOST'],
+        'proxy_port': int(os.environ['PROXY_PORT']),
         'tunnel_pid': int(os.environ['TUNNEL_PID']),
         'agg_key': os.environ['AGG_KEY'],
     }, f, indent=2, sort_keys=True)
@@ -473,43 +381,15 @@ wait_for_tmux_session() {
     return 1
 }
 
-open_iterm_tab() {
-    local session_name="$1"
-    local start_dir="${CC_TERM_PWD:-$HOME}"
+terminal_action() {
+    "$CC_PYTHON" "$CC_HOME/bin/ttyx_terminal.py" "$@"
+}
 
-    # Strategy: start bash with our profile, then type tmux command separately.
-    # The tmux alias in bash_profile already adds -L cc-term -f tmux.conf,
-    # so we only need "tmux new-session -A -s <name>".
-    # The delay ensures bash is fully started before tmux command arrives.
-
-    osascript <<EOF 2>/dev/null
-tell application "iTerm"
-    activate
-    tell current window
-        set newTab to (create tab with default profile)
-        tell current session of newTab
-            set name to "${session_name}"
-            write text "exec bash --rcfile '${BASH_PROFILE}'"
-            delay 0.5
-            write text "cd '${start_dir}' && tmux new-session -A -s ${session_name}"
-        end tell
-    end tell
-end tell
-EOF
-    if [[ $? -ne 0 ]]; then
-        osascript <<EOF
-tell application "iTerm"
-    activate
-    set newWindow to (create window with default profile)
-    tell current session of newWindow
-        set name to "${session_name}"
-        write text "exec bash --rcfile '${BASH_PROFILE}'"
-        delay 0.5
-        write text "cd '${start_dir}' && tmux new-session -A -s ${session_name}"
-    end tell
-end tell
-EOF
-    fi
+open_terminal() {
+    terminal_action open "$1" || {
+        err "Session '$1' is still available. Reattach with ttyx --terminal terminal $1"
+        return 1
+    }
 }
 
 start_autosave() {
@@ -567,18 +447,18 @@ except Exception:
     if [[ -n "$needs_recover" ]]; then
         echo ""
         info "Found saved sessions to recover: $needs_recover"
-        # Run recover and open iTerm2 tabs
+        # Run recover and open terminal windows
         output=$("$CC_PYTHON" "$STATE_MANAGER" recover)
         echo "$output" | grep -v "^__RESTORED__:"
 
         restored=$(echo "$output" | grep "^__RESTORED__:" | sed 's/^__RESTORED__://')
         if [[ -n "$restored" ]]; then
             echo ""
-            info "Opening recovered sessions in iTerm2..."
+            info "Opening recovered sessions..."
             IFS=',' read -ra sessions <<< "$restored"
             for sname in "${sessions[@]}"; do
-                open_iterm_tab "$sname"
-                ok "  Opened tab: $sname"
+                open_terminal "$sname" || continue
+                ok "  Opened session: $sname"
                 sleep 0.5
             done
             echo ""
@@ -588,183 +468,13 @@ except Exception:
 }
 
 # ==============================================================
-# PLUGIN CATALOG
-# ==============================================================
-# Format: name|package|description|args_hint
-PLUGIN_CATALOG=(
-    "filesystem|@modelcontextprotocol/server-filesystem|File system access (read/write/search)|<allowed_dir>"
-    "github|@modelcontextprotocol/server-github|GitHub issues, PRs, repos (needs GITHUB_TOKEN)|"
-    "brave-search|@modelcontextprotocol/server-brave-search|Brave web search (needs BRAVE_API_KEY)|"
-    "fetch|@anthropic-ai/mcp-server-fetch|Fetch and process web pages|"
-    "memory|@modelcontextprotocol/server-memory|Knowledge graph long-term memory|"
-    "puppeteer|@anthropic-ai/mcp-server-puppeteer|Browser automation & screenshots|"
-    "postgres|@modelcontextprotocol/server-postgres|PostgreSQL database access|<connection_string>"
-    "sqlite|@modelcontextprotocol/server-sqlite|SQLite database access|<db_path>"
-    "sequential-thinking|@modelcontextprotocol/server-sequential-thinking|Dynamic problem solving with sequential thinking|"
-)
-
-plugin_get_field() {
-    local entry="$1" field="$2"
-    echo "$entry" | cut -d'|' -f"$field"
-}
-
-list_plugins() {
-    # Read installed MCP servers directly from config files (claude mcp list hijacks terminal)
-    local installed_names=""
-    for cfg in "$HOME/.claude.json" "$HOME/.claude/settings.json" "$HOME/.claude/settings.local.json"; do
-        if [[ -f "$cfg" ]]; then
-            local names
-            names=$("$CC_PYTHON" -c "
-import json, sys
-try:
-    with open('$cfg') as f:
-        d = json.load(f)
-    for k in d.get('mcpServers', {}):
-        print(k)
-except: pass
-" 2>/dev/null)
-            installed_names="${installed_names}${names}"$'\n'
-        fi
-    done
-
-    echo ""
-    echo -e "  ${BOLD}Available Plugins (Claude Code MCP Servers)${NC}"
-    echo ""
-
-    for entry in "${PLUGIN_CATALOG[@]}"; do
-        local name=$(plugin_get_field "$entry" 1)
-        local desc=$(plugin_get_field "$entry" 3)
-
-        local status="${DIM}not installed${NC}"
-        if echo "$installed_names" | grep -qx "$name" 2>/dev/null; then
-            status="${GREEN}● installed${NC}"
-        fi
-
-        echo -e "  ${BOLD}${name}${NC}  ${status}"
-        echo -e "    ${DIM}${desc}${NC}"
-        echo ""
-    done
-
-    echo -e "  ${BOLD}Install:${NC}   cc-term plugin install <name>"
-    echo -e "  ${BOLD}Uninstall:${NC} cc-term plugin uninstall <name>"
-    echo ""
-}
-
-plugin_install() {
-    local target_name="$1"
-    if [[ -z "$target_name" ]]; then
-        err "Usage: cc-term plugin install <name>"
-        echo ""
-        echo "  Available: $(for e in "${PLUGIN_CATALOG[@]}"; do plugin_get_field "$e" 1; done | tr '\n' ' ')"
-        echo ""
-        return 1
-    fi
-
-    if ! command -v claude &>/dev/null; then
-        err "Claude Code CLI not found. Install it first:"
-        err "  npm install -g @anthropic-ai/claude-code"
-        return 1
-    fi
-
-    local found=""
-    for entry in "${PLUGIN_CATALOG[@]}"; do
-        local name=$(plugin_get_field "$entry" 1)
-        local package=$(plugin_get_field "$entry" 2)
-        local desc=$(plugin_get_field "$entry" 3)
-        local args_hint=$(plugin_get_field "$entry" 4)
-
-        if [[ "$name" == "$target_name" ]]; then
-            found="$entry"
-            break
-        fi
-    done
-
-    if [[ -z "$found" ]]; then
-        err "Unknown plugin: $target_name"
-        echo ""
-        echo "  Available: $(for e in "${PLUGIN_CATALOG[@]}"; do plugin_get_field "$e" 1; done | tr '\n' ' ')"
-        echo ""
-        return 1
-    fi
-
-    local name=$(plugin_get_field "$found" 1)
-    local package=$(plugin_get_field "$found" 2)
-    local args_hint=$(plugin_get_field "$found" 4)
-
-    info "Installing plugin: $name ($package)"
-
-    # Build the claude mcp add command
-    if [[ -n "$args_hint" ]]; then
-        # Plugin needs user-specified arguments
-        shift  # consume the plugin name from parent args
-        local extra_args="${*}"
-        if [[ -z "$extra_args" ]]; then
-            warn "This plugin accepts arguments: $args_hint"
-            echo ""
-            read -rp "$(echo -e "${CYAN}[cc-term]${NC} Enter value for ${args_hint} (or press Enter to skip): ")" user_arg
-            extra_args="$user_arg"
-        fi
-
-        if [[ -n "$extra_args" ]]; then
-            claude mcp add "$name" -s user -- npx -y "$package" $extra_args
-        else
-            claude mcp add "$name" -s user -- npx -y "$package"
-        fi
-    else
-        claude mcp add "$name" -s user -- npx -y "$package"
-    fi
-
-    if [[ $? -eq 0 ]]; then
-        ok "Plugin '$name' installed."
-
-        # Post-install hints
-        case "$name" in
-            github)
-                warn "Set GITHUB_TOKEN for full access:"
-                echo "  export GITHUB_TOKEN=ghp_xxxx"
-                ;;
-            brave-search)
-                warn "Set BRAVE_API_KEY for search access:"
-                echo "  export BRAVE_API_KEY=BSA_xxxx"
-                ;;
-        esac
-    else
-        err "Failed to install plugin '$name'."
-    fi
-}
-
-plugin_uninstall() {
-    local target_name="$1"
-    if [[ -z "$target_name" ]]; then
-        err "Usage: cc-term plugin uninstall <name>"
-        return 1
-    fi
-
-    if ! command -v claude &>/dev/null; then
-        err "Claude Code CLI not found."
-        return 1
-    fi
-
-    info "Uninstalling plugin: $target_name"
-    claude mcp remove "$target_name" -s user
-
-    if [[ $? -eq 0 ]]; then
-        ok "Plugin '$target_name' uninstalled."
-    else
-        err "Failed to uninstall plugin '$target_name'."
-    fi
-}
-
-
-# ==============================================================
 # PARSE COMMANDS
 # ==============================================================
 case "${1:-}" in
 
     # ---- Help ----
     -h|--help)
-        usage
-        exit 0
+        exec "$(dirname "$0")/ttyx" -h
         ;;
 
     # ---- List sessions ----
@@ -774,7 +484,7 @@ case "${1:-}" in
         # Get tmux sessions
         TMUX_OUTPUT=$(tmux -L cc-term list-sessions -F "#{session_name}:#{session_windows}:#{session_attached}" 2>/dev/null)
         if [[ -z "$TMUX_OUTPUT" ]]; then
-            warn "No cc-term tmux sessions running."
+            warn "No ttyx tmux sessions running."
             echo ""
             exit 0
         fi
@@ -798,26 +508,6 @@ except:
 
         LOCAL_IP=$(get_local_ip)
 
-        # Build a map: label → URL
-        declare -A REMOTE_URLS
-        if [[ -n "$BACKENDS_JSON" && "$BACKENDS_JSON" != "{}" ]]; then
-            while IFS= read -r line; do
-                token=$(echo "$line" | cut -d'|' -f1)
-                label=$(echo "$line" | cut -d'|' -f2)
-                if [[ -n "$token" && -n "$label" ]]; then
-                    REMOTE_URLS["$label"]="http://${LOCAL_IP}:${PROXY_PORT}/?token=${token}"
-                fi
-            done < <("$CC_PYTHON" -c "
-import json, sys
-try:
-    data = json.loads('''${BACKENDS_JSON}''')
-    for token, info in data.items():
-        print(f\"{token}|{info.get('label', '')}\")
-except:
-    pass
-" 2>/dev/null)
-        fi
-
         # Try to get registered sessions from proxy
         SESSION_JSON=$("$CC_PYTHON" -c "
 import http.client
@@ -834,63 +524,22 @@ except:
     print('[]')
 " 2>/dev/null)
 
-        declare -A SESSION_URLS
-        if [[ -n "$SESSION_JSON" && "$SESSION_JSON" != "[]" ]]; then
-            while IFS= read -r line; do
-                name=$(echo "$line" | cut -d'|' -f1)
-                proxy_path=$(echo "$line" | cut -d'|' -f2-)
-                if [[ -n "$name" && -n "$proxy_path" ]]; then
-                    SESSION_URLS["$name"]="http://${LOCAL_IP}:${PROXY_PORT}${proxy_path}"
-                fi
-            done < <("$CC_PYTHON" -c "
-import json
-try:
-    data = json.loads('''${SESSION_JSON}''')
-    for item in data:
-        if item.get('proxy_path'):
-            print('%s|%s' % (item.get('name', ''), item.get('proxy_path', '')))
-except:
-    pass
-" 2>/dev/null)
-        fi
-
-        # Display sessions
         info "Sessions:"
-        echo ""
-        while IFS= read -r line; do
-            name=$(echo "$line" | cut -d: -f1)
-            windows=$(echo "$line" | cut -d: -f2)
-            attached=$(echo "$line" | cut -d: -f3)
-
-            status="${DIM}detached${NC}"
-            [[ "$attached" != "0" ]] && status="${GREEN}attached${NC}"
-
-            remote_info=""
-            # Check if this session or "all" has a remote URL
-            if [[ -n "${REMOTE_URLS[$name]:-}" ]]; then
-                remote_info="  ${CYAN}${REMOTE_URLS[$name]}${NC}"
-            elif [[ -n "${REMOTE_URLS[all]:-}" ]]; then
-                remote_info="  ${CYAN}${REMOTE_URLS[all]}${NC}"
-            fi
-
-            if [[ -n "${SESSION_URLS[$name]:-}" ]]; then
-                local kind_label=""
-                kind_label=$("$CC_PYTHON" -c "
-import json
-try:
-    data = json.loads('''${SESSION_JSON}''')
-    for item in data:
-        if item.get('name') == '$name':
-            print(item.get('kind', 'ttyd'))
-            break
-except: print('ttyd')
-" 2>/dev/null)
-                [[ -z "$kind_label" ]] && kind_label="ttyd"
-                remote_info="${remote_info}  ${GREEN}[${kind_label}]${NC} ${CYAN}${SESSION_URLS[$name]}${NC}"
-            fi
-
-            echo -e "  ${BOLD}${name}${NC}  (${windows} windows, ${status})${remote_info}"
-        done <<< "$TMUX_OUTPUT"
+        TMUX_OUTPUT="$TMUX_OUTPUT" BACKENDS_JSON="$BACKENDS_JSON" SESSION_JSON="$SESSION_JSON" LOCAL_IP="$LOCAL_IP" "$CC_PYTHON" - <<'PYTHON'
+import json, os
+base = "http://" + os.environ["LOCAL_IP"] + ":9999"
+backends = {item.get("label"):base+"/?token="+token
+            for token,item in json.loads(os.environ["BACKENDS_JSON"]).items()}
+sessions = {item["name"]:item for item in json.loads(os.environ["SESSION_JSON"]) if item.get("proxy_path")}
+for row in os.environ["TMUX_OUTPUT"].splitlines():
+    name, windows, attached = row.rsplit(":",2)
+    state = "attached" if attached != "0" else "detached"
+    url = backends.get(name, backends.get("all",""))
+    if name in sessions:
+        item = sessions[name]
+        url += "  [" + item.get("kind","ttyd") + "] " + base + item["proxy_path"]
+    print(f"  {name}  ({windows} windows, {state})  {url}".rstrip())
+PYTHON
         echo ""
         ;;
 
@@ -910,28 +559,25 @@ except: print('ttyd')
     recover)
         require_config
 
-        if [[ ! -d "/Applications/iTerm.app" ]]; then
-            err "iTerm2 not found. Please run install.sh first."
-            exit 1
-        fi
+        terminal_action check || exit 1
 
         # Run recover and capture output
         output=$("$CC_PYTHON" "$STATE_MANAGER" recover)
         echo "$output" | grep -v "^__RESTORED__:"
 
-        # Extract restored session names and open iTerm2 tabs
+        # Extract restored session names and open terminal windows
         restored=$(echo "$output" | grep "^__RESTORED__:" | sed 's/^__RESTORED__://')
         if [[ -n "$restored" ]]; then
             echo ""
-            info "Opening iTerm2 tabs..."
+            info "Opening terminal windows..."
             IFS=',' read -ra sessions <<< "$restored"
             for sname in "${sessions[@]}"; do
-                open_iterm_tab "$sname"
-                ok "  Opened tab: $sname"
+                open_terminal "$sname" || continue
+                ok "  Opened session: $sname"
                 sleep 0.5
             done
             echo ""
-            ok "All sessions recovered and opened in iTerm2."
+            ok "All sessions recovered and opened in your terminal."
         fi
         ;;
 
@@ -943,21 +589,21 @@ except: print('ttyd')
     # ---- Update ----
     update)
         echo ""
-        info "Updating cc-term..."
+        info "Updating ttyx..."
         echo ""
 
         # 0. Git pull latest code
         SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
         SOURCE_DIR="$(dirname "$SCRIPT_DIR")"
         if [[ -d "$SOURCE_DIR/.git" ]]; then
-            echo -e "  ${BOLD}[0/5] Pull latest code${NC}"
+            echo -e "  ${BOLD}[0/3] Pull latest code${NC}"
             info "  Pulling from $(cd "$SOURCE_DIR" && git remote get-url origin 2>/dev/null || echo 'origin') ..."
             (cd "$SOURCE_DIR" && git pull --rebase 2>&1 | sed 's/^/        /')
             ok "  Code updated."
             echo ""
 
             # Re-run install.sh to apply all changes
-            echo -e "  ${BOLD}[1/5] Run install.sh${NC}"
+            echo -e "  ${BOLD}[1/3] Run install.sh${NC}"
             info "  Re-running install.sh ..."
             (cd "$SOURCE_DIR" && bash install.sh 2>&1 | sed 's/^/        /')
             ok "  install.sh complete."
@@ -967,27 +613,9 @@ except: print('ttyd')
             echo ""
         fi
 
-        # 2. Claude Code CLI
-        echo -e "  ${BOLD}[2/5] Claude Code CLI${NC}"
-        if command -v claude &>/dev/null; then
-            current_ver=$(claude --version 2>/dev/null || echo "unknown")
-            info "  Current version: $current_ver"
-            if command -v npm &>/dev/null; then
-                npm update -g @anthropic-ai/claude-code 2>&1 | sed 's/^/        /'
-                new_ver=$(claude --version 2>/dev/null || echo "unknown")
-                ok "  Updated: $new_ver"
-            else
-                warn "  npm not found — skipping (install Node.js first)"
-            fi
-        else
-            warn "  Claude Code not installed."
-            echo "  Install: npm install -g @anthropic-ai/claude-code"
-        fi
-        echo ""
-
-        # 3. Brew packages
-        echo -e "  ${BOLD}[3/5] Brew packages${NC}"
-        BREW_PKGS=(bash tmux vim bat btop duf tig lazygit qrencode)
+        # 2. Brew packages
+        echo -e "  ${BOLD}[2/3] Brew packages${NC}"
+        BREW_PKGS=(bash tmux ttyd vim bat btop duf tig lazygit qrencode)
         outdated=$(brew outdated --formula 2>/dev/null)
         need_update=()
         for pkg in "${BREW_PKGS[@]}"; do
@@ -1004,8 +632,8 @@ except: print('ttyd')
         fi
         echo ""
 
-        # 4. Tmux plugins (TPM)
-        echo -e "  ${BOLD}[4/5] Tmux plugins${NC}"
+        # 3. Tmux plugins (TPM)
+        echo -e "  ${BOLD}[3/3] Tmux plugins${NC}"
         TPM_DIR="$CC_HOME/tmux/plugins/tpm"
         if [[ -d "$TPM_DIR" ]]; then
             TMUX_PLUGIN_MANAGER_PATH="$CC_HOME/tmux/plugins" \
@@ -1016,113 +644,8 @@ except: print('ttyd')
         fi
         echo ""
 
-        # 5. cc-term configs
-        echo -e "  ${BOLD}[5/5] cc-term configs${NC}"
-        # Check if source directory is accessible
-        SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-        SOURCE_DIR="$(dirname "$SCRIPT_DIR")"
-        if [[ -f "$SOURCE_DIR/install.sh" ]]; then
-            info "  Re-deploying configs from $SOURCE_DIR ..."
-            cp "$SOURCE_DIR/config/bash_profile" "$CC_HOME/config/bash_profile" 2>/dev/null && ok "  bash_profile"
-            cp "$SOURCE_DIR/config/tmux.conf"    "$CC_HOME/config/tmux.conf"    2>/dev/null && ok "  tmux.conf"
-            cp "$SOURCE_DIR/config/vimrc"        "$CC_HOME/config/vimrc"        2>/dev/null && ok "  vimrc"
-            cp "$SOURCE_DIR/config/remote/index.html" "$CC_HOME/config/remote/index.html" 2>/dev/null && ok "  remote/index.html"
-            mkdir -p "$CC_HOME/config/ttyd" 2>/dev/null
-            cp "$SOURCE_DIR/config/ttyd/index.html" "$CC_HOME/config/ttyd/index.html" 2>/dev/null && ok "  ttyd/index.html"
-            cp "$SOURCE_DIR/config/ttyd/ttyd.conf" "$CC_HOME/config/ttyd/ttyd.conf" 2>/dev/null && ok "  ttyd/ttyd.conf"
-            cp "$SOURCE_DIR/bin/_cc-term-core"     "$CC_HOME/bin/_cc-term-core"     2>/dev/null
-            cp "$SOURCE_DIR/bin/cc-term"         "$CC_HOME/bin/cc-term"         2>/dev/null
-            cp "$SOURCE_DIR/bin/cc-remote-server.py"  "$CC_HOME/bin/cc-remote-server.py"  2>/dev/null
-            cp "$SOURCE_DIR/bin/cc-relay-server.py"   "$CC_HOME/bin/cc-relay-server.py"   2>/dev/null
-            cp "$SOURCE_DIR/bin/cc-proxy-server.py"    "$CC_HOME/bin/cc-proxy-server.py"   2>/dev/null
-            cp "$SOURCE_DIR/bin/cc-tunnel-client.py"   "$CC_HOME/bin/cc-tunnel-client.py"  2>/dev/null
-            cp "$SOURCE_DIR/bin/cc-state-manager.py"  "$CC_HOME/bin/cc-state-manager.py"  2>/dev/null
-            cp "$SOURCE_DIR/bin/cc-provider-manager.py" "$CC_HOME/bin/cc-provider-manager.py" 2>/dev/null
-            [[ -f "$SOURCE_DIR/bin/cc-remote-status.sh" ]] && cp "$SOURCE_DIR/bin/cc-remote-status.sh" "$CC_HOME/bin/cc-remote-status.sh" 2>/dev/null && chmod +x "$CC_HOME/bin/cc-remote-status.sh"
-            # Update homepage files
-            if [[ -d "$SOURCE_DIR/config/homepage" ]]; then
-                mkdir -p "$CC_HOME/config/homepage"
-                cp "$SOURCE_DIR/config/homepage/index.html" "$CC_HOME/config/homepage/index.html" 2>/dev/null
-                cp "$SOURCE_DIR/config/homepage/docs.html" "$CC_HOME/config/homepage/docs.html" 2>/dev/null
-            fi
-            # Update provider scripts
-            for script in "$SOURCE_DIR"/providers/*.sh; do
-                [[ -f "$script" ]] && cp "$script" "$CC_HOME/providers/" 2>/dev/null
-            done
-            chmod +x "$CC_HOME/bin/_cc-term-core" "$CC_HOME/bin/cc-term"
-            ok "  Configs re-deployed."
-        else
-            warn "  Source directory not found (standalone install). Configs unchanged."
-        fi
-
-        echo ""
         ok "Update complete!"
         echo ""
-        ;;
-
-    # ---- Plugins list ----
-    plugins)
-        list_plugins
-        ;;
-
-    # ---- Plugin install / uninstall ----
-    plugin)
-        shift
-        action="${1:-}"
-        shift 2>/dev/null
-        plugin_name="${1:-}"
-
-        case "$action" in
-            install)
-                shift 2>/dev/null
-                plugin_install "$plugin_name" "$@"
-                ;;
-            uninstall|remove)
-                plugin_uninstall "$plugin_name"
-                ;;
-            *)
-                err "Usage: cc-term plugin [install|uninstall] <name>"
-                echo ""
-                echo "  List plugins: cc-term plugins"
-                ;;
-        esac
-        ;;
-
-    # ---- Provider management ----
-    provider|-p)
-        shift
-        sub="${1:-}"
-
-        case "$sub" in
-            ""|-ls|list|ls)
-                "$CC_PYTHON" "$PROVIDER_MANAGER" list
-                ;;
-            -new|new|install|add)
-                shift
-                "$CC_PYTHON" "$PROVIDER_MANAGER" new "$@"
-                ;;
-            -edit|edit)
-                shift
-                "$CC_PYTHON" "$PROVIDER_MANAGER" edit "$@"
-                ;;
-            -delete|delete|uninstall|remove)
-                shift
-                "$CC_PYTHON" "$PROVIDER_MANAGER" delete "$@"
-                ;;
-            env)
-                shift
-                "$CC_PYTHON" "$PROVIDER_MANAGER" env "$@"
-                ;;
-            identifiers)
-                "$CC_PYTHON" "$PROVIDER_MANAGER" identifiers
-                ;;
-            seed)
-                "$CC_PYTHON" "$PROVIDER_MANAGER" seed
-                ;;
-            *)
-                "$CC_PYTHON" "$PROVIDER_MANAGER" set-default "$sub"
-                ;;
-        esac
         ;;
 
     # ---- Proxy server (gateway) ----
@@ -1158,7 +681,7 @@ try:
 except Exception:
     print('')
 ")
-                [[ -n "$session_name" ]] && stop_ttyd_registration "$session_name" "$SERVER_PORT"
+                [[ -n "$session_name" ]] && stop_ttyd_registration "$session_name"
                 stopped=1
             done
             if [[ "$stopped" -eq 0 ]]; then
@@ -1217,8 +740,8 @@ except Exception:
             echo -e "  ${BOLD}Token:${NC}  ${DIM}(none)${NC}"
         fi
         echo ""
-        echo -e "  ${DIM}Waiting for cc-term -r to register sessions...${NC}"
-        echo -e "  Stop with: ${BOLD}cc-term -server -stop${NC}"
+        echo -e "  ${DIM}Waiting for ttyx -r to register sessions...${NC}"
+        echo -e "  Stop with: ${BOLD}ttyx -server -stop${NC}"
         echo ""
 
         if [[ "$BACKGROUND" -eq 0 ]]; then
@@ -1279,6 +802,7 @@ except Exception:
 
         # Parse all arguments — flags and session name can be in any order
         SESSION_NAME=""
+        LAUNCH=0
         OPT_REMOTE=0
         OPT_QUIET=0
         OPT_PRIVATE=0
@@ -1286,18 +810,32 @@ except Exception:
         OPT_PASSWORD=""
         while [[ $# -gt 0 ]]; do
             case "$1" in
+                --terminal)
+                    [[ -n "${2:-}" ]] || { err "--terminal needs an app name"; exit 2; }
+                    shift; export TTYX_TERMINAL="$1" ;;
+                --)
+                    shift
+                    [[ $# -gt 0 ]] || { err "Provide a command after --"; exit 2; }
+                    LAUNCH=1
+                    break
+                    ;;
                 -r)      OPT_REMOTE=1 ;;
                 -q)      OPT_QUIET=1 ;;
                 -s)      OPT_PRIVATE=1 ;;
                 -u)      shift; OPT_USERNAME="${1:-}" ;;
                 -p)      shift; OPT_PASSWORD="${1:-}" ;;
-                -*)      warn "Unknown flag: $1" ;;
+                -*)      err "Unsupported option. See ttyx -h."; exit 2 ;;
                 *)       [[ -z "$SESSION_NAME" ]] && SESSION_NAME="$1" ;;
             esac
             shift
         done
 
-        # ---- In-session remote: cc-term -r inside a tmux window ----
+        if [[ "$LAUNCH" == 1 && ! "$SESSION_NAME" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_-]*$ ]]; then
+            err "Specify one session name using letters, numbers, _ or -."
+            exit 2
+        fi
+
+        # ---- In-session remote: ttyx -r inside a tmux window ----
         if [[ "$OPT_REMOTE" -eq 1 && -n "${TMUX:-}" && -z "$SESSION_NAME" ]]; then
             ER_SESSION=$(tmux -L cc-term display-message -p '#{session_name}' 2>/dev/null || true)
             if [[ -z "$ER_SESSION" ]]; then
@@ -1335,7 +873,7 @@ except Exception:
                     fi
                     echo ""
                     ok "Already registered: $ER_SESSION"
-                    echo -e "  ${BOLD}URL:${NC} ${CYAN}${ER_URL}${NC}"
+                    print_remote_urls "$ER_URL" "$ER_AGG_URL"
                     echo ""
                     # Refresh tmux status bar
                     tmux -L cc-term refresh-client -S 2>/dev/null || true
@@ -1347,6 +885,7 @@ except Exception:
             info "Registering: $ER_SESSION"
             if register_ttyd_session "$ER_SESSION" "$ER_HOST" "$ER_PORT" "$OPT_USERNAME" "$OPT_PASSWORD"; then
                 ok "Registered: $ER_SESSION"
+                print_remote_urls "$TTYD_REGISTERED_URL" "$TTYD_AGGREGATE_URL"
                 tmux -L cc-term setw -g aggressive-resize on 2>/dev/null || true
                 # Show info in a new tmux window
                 tmux -L cc-term new-window -t "$ER_SESSION" -n "remote" \
@@ -1369,19 +908,38 @@ except Exception:
             fi
         fi
 
+        # Map a running session in place. New sessions still need a terminal.
+        MAP_ONLY=0
+        if [[ -n "$SESSION_NAME" && "$SESSION_NAME" != *","* ]]; then
+            if [[ ! "$SESSION_NAME" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_-]*$ ]]; then
+                err "Use letters, numbers, _ or - in the session name."
+                exit 2
+            fi
+            if [[ "$OPT_REMOTE" == 1 && "$LAUNCH" == 0 ]] &&
+                tmux -L cc-term has-session -t "=$SESSION_NAME" 2>/dev/null; then
+                MAP_ONLY=1
+            else
+                terminal_action check || exit 1
+            fi
+        fi
+
         # Auto-recover saved sessions on first open
         if [[ "$OPT_REMOTE" -ne 1 ]]; then
             check_autorecover
             start_autosave
         fi
 
-        # Open iTerm tab for single (non-comma) session names
-        if [[ -n "$SESSION_NAME" && "$SESSION_NAME" != *","* ]]; then
-            if [[ ! -d "/Applications/iTerm.app" ]]; then
-                err "iTerm2 not found. Please run install.sh first."
-                exit 1
+        # Open a terminal for single (non-comma) session names
+        if [[ "$MAP_ONLY" == 0 && -n "$SESSION_NAME" && "$SESSION_NAME" != *","* ]]; then
+            if [[ "$LAUNCH" == 1 ]]; then
+                if ! tmux -L cc-term has-session -t "=$SESSION_NAME" 2>/dev/null; then
+                    executable=$(type -P -- "$1") || { err "Command not installed: $1"; exit 127; }
+                    shift
+                    set -- "$executable" "$@"
+                fi
             fi
-            open_iterm_tab "$SESSION_NAME"
+            "$CC_PYTHON" "$CC_HOME/bin/ttyx_plan.py" ensure "$SESSION_NAME" "$@" || exit 1
+            open_terminal "$SESSION_NAME" || exit 1
         fi
 
         # Remote registration
@@ -1416,6 +974,14 @@ except Exception:
 
             tmux -L cc-term setw -g aggressive-resize on 2>/dev/null || true
 
+            if [[ "$REGISTERED_COUNT" -eq 1 ]]; then
+                print_remote_urls "$TTYD_REGISTERED_URL" "$TTYD_AGGREGATE_URL"
+            else
+                printf '%b' "$REGISTERED_INFO"
+                printf '  %bAggregate:%b %b%s%b\n' "$BOLD" "$NC" "$CYAN" "$TTYD_AGGREGATE_URL" "$NC"
+            fi
+            [[ "$MAP_ONLY" == 0 ]] || exit 0
+
             # Show info in a tmux window of the first registered session
             FIRST_SESSION=$(list_target_sessions "$SESSION_NAME" | head -1)
             if [[ -n "$FIRST_SESSION" ]]; then
@@ -1424,7 +990,7 @@ except Exception:
             fi
 
             echo ""
-            echo -e "  Stop with: ${BOLD}cc-term -server -stop${NC}"
+            echo -e "  Stop with: ${BOLD}ttyx -server -stop${NC}"
             echo ""
         fi
         ;;

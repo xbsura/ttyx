@@ -44,7 +44,14 @@ ok "Syntax checks passed."
 if [[ "$DO_REMOTE" -eq 1 ]]; then
     info "Deploying to ${REMOTE_USER}@${REMOTE_HOST}..."
 
+    # Publish the same tools the homepage documents, even between GitHub releases.
+    installer=$(mktemp)
+    trap 'rm -f "$installer"' EXIT
+    python3 "$SCRIPT_DIR/build-installer.py" > "$installer"
+    bash -n "$installer"
+
     # Upload files
+    scp -q "$PROJECT_DIR/bin/ttyx_auth.py" "$PROJECT_DIR/bin/ttyx_billing.py" "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/bin/"
     scp -q "$PROJECT_DIR/bin/cc-proxy-server.py" \
         "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/bin/cc-proxy-server.py"
     ok "  Uploaded cc-proxy-server.py"
@@ -57,8 +64,11 @@ if [[ "$DO_REMOTE" -eq 1 ]]; then
     ssh "${REMOTE_USER}@${REMOTE_HOST}" "mkdir -p ${REMOTE_DIR}/config/homepage"
     scp -q "$PROJECT_DIR/config/homepage/index.html" \
         "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/config/homepage/index.html"
+    scp -q "$PROJECT_DIR/config/homepage/login.html" "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/config/homepage/login.html"
     scp -q "$PROJECT_DIR/config/homepage/docs.html" \
         "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/config/homepage/docs.html"
+    scp -q "$installer" "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/config/homepage/install.sh"
+    ssh "${REMOTE_USER}@${REMOTE_HOST}" "chmod 644 ${REMOTE_DIR}/config/homepage/install.sh"
     ok "  Uploaded config/homepage/"
 
     # Update systemd service and restart
@@ -66,6 +76,12 @@ if [[ "$DO_REMOTE" -eq 1 ]]; then
 set -e
 
 SERVICE_FILE="/etc/systemd/system/cc-term-proxy.service"
+
+# Preserve the systemd-managed state directory and runtime on provisioned hosts.
+if grep -qs "^StateDirectory=cc-term$" "$SERVICE_FILE"; then
+    systemctl restart cc-term-proxy
+    exit 0
+fi
 
 # Ensure service uses --data-dir and correct paths
 cat > "$SERVICE_FILE" <<'EOF'

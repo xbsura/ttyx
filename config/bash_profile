@@ -1,11 +1,9 @@
 # ============================================================
-# cc-term bash profile
+# ttyx bash profile
 # Isolated environment — does NOT affect your global config
 # ============================================================
 
-CC_HOME="$HOME/.cc-term"
-CC_PYTHON="$CC_HOME/venv/bin/python"
-CC_PROVIDER_MANAGER="$CC_HOME/bin/cc-provider-manager.py"
+CC_HOME="$HOME/.ttyx"
 
 # ----------------------------------------------------------
 # Homebrew
@@ -17,7 +15,7 @@ elif [[ -f /usr/local/bin/brew ]]; then
 fi
 
 # ----------------------------------------------------------
-# PATH: add cc-term bin
+# PATH: add ttyx bin
 # ----------------------------------------------------------
 export PATH="$CC_HOME/bin:$HOME/.local/bin:$HOME/bin:$PATH"
 
@@ -38,7 +36,7 @@ export VIMINIT="source $CC_HOME/config/vimrc"
 alias tmux="tmux -L cc-term -f $CC_HOME/config/tmux.conf"
 
 # ----------------------------------------------------------
-# Tool aliases (only active in cc-term)
+# Tool aliases (only active in ttyx)
 # ----------------------------------------------------------
 alias cat="bat --paging=never"
 alias top="btop"
@@ -105,249 +103,15 @@ alias ll="ls -alFh"
 # Tmux 快捷命令
 # ----------------------------------------------------------
 alias tls='tmux ls'
-alias tn='tmux new -s'
+alias tn='ttyx -new'
 alias tx='tmux attach -t'
 alias tk='tmux kill-session -t'
 
 # ----------------------------------------------------------
-# Claude Code shortcuts
-# ----------------------------------------------------------
-ccs() {
-    # --- Management subcommands ---
-    case "${1:-}" in
-        -ls)
-            "$CC_PYTHON" "$CC_PROVIDER_MANAGER" list
-            return
-            ;;
-        -new)
-            shift
-            "$CC_PYTHON" "$CC_PROVIDER_MANAGER" new "$@"
-            return
-            ;;
-        -edit)
-            shift
-            "$CC_PYTHON" "$CC_PROVIDER_MANAGER" edit "$@"
-            return
-            ;;
-        -delete)
-            shift
-            "$CC_PYTHON" "$CC_PROVIDER_MANAGER" delete "$@"
-            return
-            ;;
-        default)
-            shift
-            "$CC_PYTHON" "$CC_PROVIDER_MANAGER" set-default "$@"
-            return
-            ;;
-        -h|--help)
-            echo ""
-            echo "ccs — Launch Claude Code with a provider"
-            echo ""
-            echo "  ccs [<provider>]         Launch Claude Code (show provider & quota)"
-            echo "  ccs <provider> -c        Launch with --continue"
-            echo "  ccs -ls                  List all providers"
-            echo "  ccs -new -api <url> -key <key> [-name <n>] [-appId <id>]"
-            echo "  ccs default <id>         Set the default provider"
-            echo "  ccs -edit <id> [fields]  Edit a provider"
-            echo "  ccs -delete <id>         Remove a provider"
-            echo ""
-            return
-            ;;
-    esac
-
-    # --- Launch mode ---
-    local provider_name=""
-    local env_exports=""
-
-    unset ANTHROPIC_DEFAULT_OPUS_MODEL
-
-    if [[ $# -gt 0 && "$1" == -* ]]; then
-        echo -e "\033[1;33m[ccs]\033[0m Unknown option: $1  (try ccs -h)"
-        return 1
-    fi
-
-    if [[ $# -gt 0 ]]; then
-        provider_name="$1"
-        shift
-    fi
-
-    if [[ ! -f "$CC_PROVIDER_MANAGER" ]]; then
-        echo "Provider manager not found: $CC_PROVIDER_MANAGER"
-        return 1
-    fi
-
-    if ! env_exports=$("$CC_PYTHON" "$CC_PROVIDER_MANAGER" env "${provider_name:-default}" 2>/dev/null); then
-        echo -e "\033[1;33m[cc-term]\033[0m No providers configured."
-        echo -e "\033[0;36m[cc-term]\033[0m Add one: cc-term -provider -new -api <url> -key <key> [-name <name>] [-appId <appId>]"
-        return 1
-    fi
-
-    eval "$env_exports"
-
-    # Startup banner
-    echo -e "\033[0;36m[cc-term]\033[0m Provider: \033[1m${CC_PROVIDER_NAME}\033[0m  (${ANTHROPIC_BASE_URL})"
-
-    if [[ "${1:-}" == "-c" ]]; then
-        shift
-        claude --dangerously-skip-permissions --model opus --continue "$@"
-    else
-        claude --dangerously-skip-permissions --model opus "$@"
-    fi
-}
-
-# ----------------------------------------------------------
-# Bash completion for cc-term / cc-term
-# ----------------------------------------------------------
-_cc_term_provider_identifiers() {
-    "$CC_PYTHON" "$CC_PROVIDER_MANAGER" identifiers 2>/dev/null
-}
-
-_cc_term_session_names() {
-    command tmux -L cc-term list-sessions -F '#{session_name}' 2>/dev/null
-}
-
-_cc_term_complete() {
-    local cur prev first second third
-    cur="${COMP_WORDS[COMP_CWORD]}"
-    prev="${COMP_WORDS[COMP_CWORD-1]}"
-    first="${COMP_WORDS[1]:-}"
-    second="${COMP_WORDS[2]:-}"
-    third="${COMP_WORDS[3]:-}"
-
-    local root_opts="-ls -new -delete -provider -p -server save recover update plugins plugin -h -hh"
-    local provider_opts="-ls -new -edit -delete"
-    local provider_fields="-name -api -key -appId"
-    local session_flags="-r -q -s"
-    local provider_ids
-    local session_names
-
-    provider_ids="$(_cc_term_provider_identifiers | tr '\n' ' ')"
-    session_names="$(_cc_term_session_names | tr '\n' ' ')"
-
-    if [[ $COMP_CWORD -eq 1 ]]; then
-        COMPREPLY=( $(compgen -W "$root_opts" -- "$cur") )
-        return
-    fi
-
-    if [[ "$first" == "-provider" || "$first" == "-p" ]]; then
-        if [[ $COMP_CWORD -eq 2 ]]; then
-            COMPREPLY=( $(compgen -W "$provider_opts" -- "$cur") )
-            return
-        fi
-
-        case "$second" in
-            -ls)
-                COMPREPLY=()
-                return
-                ;;
-            -new)
-                if [[ "$prev" == "-name" || "$prev" == "-api" || "$prev" == "-key" || "$prev" == "-appId" ]]; then
-                    COMPREPLY=()
-                    return
-                fi
-                COMPREPLY=( $(compgen -W "$provider_fields" -- "$cur") )
-                return
-                ;;
-            -edit)
-                if [[ $COMP_CWORD -eq 3 ]]; then
-                    COMPREPLY=( $(compgen -W "$provider_ids" -- "$cur") )
-                    return
-                fi
-                if [[ "$prev" == "-name" || "$prev" == "-api" || "$prev" == "-key" || "$prev" == "-appId" || "$prev" == "-edit" ]]; then
-                    COMPREPLY=()
-                    return
-                fi
-                COMPREPLY=( $(compgen -W "$provider_fields" -- "$cur") )
-                return
-                ;;
-            -delete)
-                if [[ $COMP_CWORD -eq 3 ]]; then
-                    COMPREPLY=( $(compgen -W "$provider_ids" -- "$cur") )
-                else
-                    COMPREPLY=()
-                fi
-                return
-                ;;
-        esac
-    fi
-
-    if [[ "$first" == "-delete" ]]; then
-        COMPREPLY=( $(compgen -W "$session_names" -- "$cur") )
-        return
-    fi
-
-    if [[ "$first" == "-new" ]]; then
-        if [[ $COMP_CWORD -ge 3 ]]; then
-            COMPREPLY=( $(compgen -W "$session_flags" -- "$cur") )
-        else
-            COMPREPLY=()
-        fi
-        return
-    fi
-
-    if [[ "$first" != -* ]]; then
-        COMPREPLY=( $(compgen -W "$session_flags" -- "$cur") )
-        return
-    fi
-
-    COMPREPLY=()
-}
-
-complete -F _cc_term_complete cc-term
-
-_ccs_complete() {
-    local cur prev first
-    cur="${COMP_WORDS[COMP_CWORD]}"
-    prev="${COMP_WORDS[COMP_CWORD-1]}"
-    first="${COMP_WORDS[1]:-}"
-
-    local ccs_opts="-ls -new -edit -delete default -h"
-    local provider_fields="-name -api -key -appId"
-    local provider_ids
-    provider_ids="$(_cc_term_provider_identifiers | tr '\n' ' ')"
-
-    if [[ $COMP_CWORD -eq 1 ]]; then
-        COMPREPLY=( $(compgen -W "$ccs_opts $provider_ids" -- "$cur") )
-        return
-    fi
-
-    case "$first" in
-        -new)
-            if [[ "$prev" == "-name" || "$prev" == "-api" || "$prev" == "-key" || "$prev" == "-appId" ]]; then
-                COMPREPLY=()
-            else
-                COMPREPLY=( $(compgen -W "$provider_fields" -- "$cur") )
-            fi
-            return
-            ;;
-        -edit)
-            if [[ $COMP_CWORD -eq 2 ]]; then
-                COMPREPLY=( $(compgen -W "$provider_ids" -- "$cur") )
-            elif [[ "$prev" == "-name" || "$prev" == "-api" || "$prev" == "-key" || "$prev" == "-appId" ]]; then
-                COMPREPLY=()
-            else
-                COMPREPLY=( $(compgen -W "$provider_fields" -- "$cur") )
-            fi
-            return
-            ;;
-        -delete)
-            if [[ $COMP_CWORD -eq 2 ]]; then
-                COMPREPLY=( $(compgen -W "$provider_ids" -- "$cur") )
-            fi
-            return
-            ;;
-        default)
-            if [[ $COMP_CWORD -eq 2 ]]; then
-                COMPREPLY=( $(compgen -W "$provider_ids" -- "$cur") )
-            fi
-            return
-            ;;
-    esac
-
-    COMPREPLY=()
-}
-
-complete -F _ccs_complete ccs
+# The isolated shell does not read ~/.bashrc.
+if [[ -r "$CC_HOME/config/completion.sh" ]]; then
+    source "$CC_HOME/config/completion.sh"
+fi
 
 # ----------------------------------------------------------
 # Auto-source in tmux if not already loaded
@@ -363,13 +127,13 @@ if [[ -z "$CC_TERM_PROFILE_LOADED" ]]; then
     export CC_TERM_PROFILE_LOADED=1
     echo ""
     echo -e "\033[0;36m  ╔═══════════════════════════════════════╗\033[0m"
-    echo -e "\033[0;36m  ║         cc-term  ready            ║\033[0m"
-    echo -e "\033[0;36m  ║  Terminal: iTerm2  |  Shell: Bash     ║\033[0m"
+    echo -e "\033[0;36m  ║         ttyx  ready               ║\033[0m"
+    echo -e "\033[0;36m  ║  Local + remote   |  Shell: Bash     ║\033[0m"
     echo -e "\033[0;36m  ║  Editor: Vim  |  Multiplexer: Tmux   ║\033[0m"
     echo -e "\033[0;36m  ╚═══════════════════════════════════════╝\033[0m"
     echo ""
     echo -e "  \033[0;33mbat\033[0m (cat)  \033[0;33mbtop\033[0m (top)  \033[0;33mduf\033[0m (df)  \033[0;33mtig\033[0m (git log)  \033[0;33mlazygit\033[0m (git)"
     echo -e "  \033[0;33mimgcat\033[0m <file>  — view images in terminal"
-    echo -e "  \033[0;33mcc-term\033[0m -new main  \033[0;33mcc-term\033[0m -provider -ls  \033[0;33mccs\033[0m <provider-name>"
+    echo -e "  \033[0;33mttyx\033[0m -new main  \033[0;33mttyx\033[0m main -r  \033[0;33mttyx\033[0m plan"
     echo ""
 fi

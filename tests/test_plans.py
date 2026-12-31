@@ -1,0 +1,156 @@
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import runpy
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "bin"))
+import ttyx_billing as billing
+import ttyx_plan as client
+
+ENV = {"TTYX_STRIPE_KEY":"rk_test_fixture", "TTYX_STRIPE_WEBHOOK_SECRET":"whsec_fixture",
+       "TTYX_STRIPE_PRICE":"price_fixture", "TTYX_STRIPE_MODE":"test", "TTYX_HOSTED":"1"}
+PRICE = {"id":"price_fixture", "livemode":False, "currency":"cny", "unit_amount":990,
+         "active":True, "recurring":{"interval":"month", "interval_count":1,"usage_type":"licensed"}}
+
+
+class PlansTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = tmp.name
+        env = patch.dict(os.environ,ENV)
+        env.start()
+        self.addCleanup(env.stop)
+        self.owner = "test-group"
+        Path(tmp.name,"agg_keys.json").write_text(json.dumps({self.owner:"private", "other":"another"}))
+        self.server = runpy.run_path(str(ROOT/"bin/cc-proxy-server.py"))["ProxyServer"](
+            0,"",str(ROOT/"config/ttyd/index.html"),tmp.name)
+        self.store = self.server.billing
+        self.args = dict(agg_key=self.owner,agg_secret="private",kind="tunnel")
+        self.until = int(time.time())+30*86400
+        self.items = []
+        self.checkouts = []
+        self.store.api = self.stripe
+
+    def stripe(self,path,fields=None,idem=None):
+        if path=="prices/price_fixture":
+            return PRICE
+        if path=="customers":
+            return {"id":"cus_example"}
+        if path.startswith("subscriptions?"):
+            return {"data":self.items}
+        if path=="billing_portal/sessions":
+            self.assertEqual(fields["customer"],"cus_example")
+            return {"url":"https://billing.stripe.com/example"}
+        if path=="checkout/sessions":
+            self.assertEqual(fields["mode"],"subscription")
+            self.assertEqual(fields["line_items[0][price]"],PRICE["id"])
+            self.assertEqual(fields["line_items[0][quantity]"],1)
+            self.assertNotIn(self.owner,str(fields))
+            self.checkouts.append(idem)
+        elif path!="checkout/sessions/cs_example":
+            self.fail(path)
+        return {"id":"cs_example","url":"https://checkout.stripe.com/example","status":"open"}
+
+    def signed(self, event_id, event_type="invoice.paid", offset=0):
+        raw = json.dumps({"id":event_id,"livemode":False,"type":event_type,
+                          "data":{"object":{"customer":"cus_example"}}}).encode()
+        stamp = str(int(time.time())+offset)
+        sig = hmac.new(b"whsec_fixture",stamp.encode()+b"."+raw,hashlib.sha256).hexdigest()
+        return raw, f"t={stamp},v1={sig}"
+
+    def pay(self):
+        self.store.execute("checkout",self.owner)
+        self.items = [{"customer":"cus_example", "status":"active","latest_invoice":{"status":"paid"},
+                       "items":{"data":[{"price":PRICE,"quantity":1,"current_period_end":self.until}]}}]
+        self.store.execute("webhook","",*self.signed("evt_paid"))
+
+    def test_free_and_pro_limits(self):
+        reg = self.server._register
+        for i in range(5):
+            reg(dict(self.args,name=str(i)))
+        reg(dict(self.args,name="2"))
+        with self.assertRaises(billing.BillingError) as ctx:
+            reg(dict(self.args,name="5",plan="Pro",limit=99))
+        self.assertEqual(ctx.exception.status,429)
+        reg(dict(self.args,agg_key="other",agg_secret="another",name="0"))
+        self.pay()
+        for i in range(5,99):
+            reg(dict(self.args,name=str(i)))
+        with self.assertRaises(billing.BillingError) as ctx:
+            reg(dict(self.args,name="100th"))
+        self.assertEqual(ctx.exception.status,429)
+        self.assertEqual(len(self.server._mapping_names(self.owner)),99)
+        self.assertEqual(len(self.server._mapping_names("other")),1)
+        self.assertEqual(billing.Billing(self.root).plan(self.owner)["limit"],99)
+
+    def test_authenticated_only(self):
+        for bad in [dict(self.args,agg_secret=None),dict(self.args,agg_secret="no"),dict(self.args,kind="backend")]:
+            with self.assertRaises(billing.BillingError):
+                self.server._register(dict(bad,name="work"))
+        self.server._register(dict(self.args,name="work",password="pass",username="user"))
+        self.assertNotIn("password",self.server._tmate_payloads(self.owner)[0])
+
+    def test_checkout_and_expiry(self):
+        first = self.store.execute("checkout",self.owner)
+        self.assertEqual(first,self.store.execute("checkout",self.owner))
+        self.assertEqual(len(self.checkouts),1)
+        self.assertEqual(self.store.plan(self.owner)["limit"],5)
+        self.pay()
+        self.assertEqual(self.store.plan(self.owner)["limit"],99)
+        self.assertEqual(self.store.plan("other")["limit"],5)
+        with self.assertRaises(billing.BillingError):
+            self.store.execute("checkout",self.owner)
+        self.assertIn("billing.stripe.com",self.store.execute("portal",self.owner)["url"])
+        with patch.object(time,"time",return_value=self.until+1):
+            self.assertEqual(self.store.plan(self.owner)["limit"],5)
+        self.items[0]["status"]="canceled"
+        self.store.execute("webhook","",*self.signed("evt_deleted","customer.subscription.deleted"))
+        self.store.execute("webhook","",*self.signed("evt_paid"))
+        self.assertEqual(self.store.plan(self.owner)["limit"],5)
+        self.store.execute("webhook","",*self.signed("evt_late","checkout.session.completed"))
+        self.assertEqual(self.store.plan(self.owner)["limit"],5)
+
+    def test_failed_payment_invalid_signature_and_wrong_price(self):
+        self.pay()
+        self.items[0]["latest_invoice"]["status"]="open"
+        raw,sig = self.signed("evt_open")
+        with self.assertRaises(billing.BillingError):
+            self.store.execute("webhook","",raw+b" ",sig)
+        with self.assertRaises(billing.BillingError):
+            self.store.execute("webhook","",*self.signed("old",offset=-600))
+        self.assertEqual(self.store.plan(self.owner)["limit"],99)
+        self.store.execute("webhook","",raw,sig)
+        self.assertEqual(self.store.plan(self.owner)["limit"],5)
+        self.items[0]["latest_invoice"]["status"]="paid"
+        self.items[0]["items"]["data"][0]["price"]=dict(PRICE,unit_amount=99)
+        self.store.execute("webhook","",*self.signed("evt_other_price"))
+        self.assertEqual(self.store.plan(self.owner)["limit"],5)
+
+    def test_missing_config_does_not_charge(self):
+        with patch.dict(os.environ, {"TTYX_STRIPE_KEY":""}):
+            service = billing.Billing(self.root)
+            self.assertEqual(service.plan(self.owner)["billing"],"off")
+            with self.assertRaises(billing.BillingError) as ctx:
+                service.execute("checkout", self.owner)
+            self.assertEqual(ctx.exception.status,503)
+
+    def test_local_limit_and_reattach(self):
+        names = {str(i) for i in range(5)}
+        with patch.object(client,"plan",return_value={"plan":"Free"}) as plan:
+            client.allow_new(names,"2")
+            plan.assert_not_called()
+            with self.assertRaises(RuntimeError):
+                client.allow_new(names,"6")
+        with patch.object(client,"plan",return_value={"plan":"Pro"}):
+            client.allow_new(names,"6")
+            with self.assertRaises(RuntimeError):
+                client.allow_new({str(i) for i in range(99)},"100")

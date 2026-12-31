@@ -1,46 +1,97 @@
 #!/usr/bin/env bash
+# ttyx bootstrap for macOS and the system Bash 3.2.
 set -euo pipefail
 
-# ============================================================
-# cc-term installer
-# A curated terminal environment for AI-powered coding on macOS
-# ============================================================
-
-CC_HOME="$HOME/.cc-term"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "$SCRIPT_DIR/bin/ttyx-ui.sh"
+CC_HOME="$HOME/.ttyx"
+LEGACY_HOME="$HOME/.cc-term"
 FORCE_INSTALL=false
-
-# Parse arguments
+verbose=false
+enable_completion=true
 for arg in "$@"; do
-    if [[ "$arg" == "-f" || "$arg" == "--force" ]]; then
-        FORCE_INSTALL=true
-    fi
+    case "$arg" in
+        -f|--force) FORCE_INSTALL=true ;;
+        -v|--verbose) verbose=true ;;
+        --no-completion) enable_completion=false ;;
+        -h|--help)
+            tx_header "SETUP"
+            tx_item '--no-completion' 'Skip shell startup file changes'
+            tx_item '--verbose' 'Show dependency output'
+            tx_item '--force' 'Check packages through Homebrew'
+            exit 0 ;;
+        *) printf 'Unknown install option: %s\n' "$arg" >&2; exit 2 ;;
+    esac
 done
 
-# Colors
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-CYAN='\033[0;36m'
-NC='\033[0m'
+phase=0
+phase_name=Preflight
+warnings=0
+log=$(mktemp "${TMPDIR:-/tmp}/ttyx-install.XXXXXXXX")
+finish() {
+    local code=$?
+    if (( code != 0 )); then
+        printf '\n  %s×  %s failed%s\n' "$tx_error" "$phase_name" "$tx_reset" >&2
+        if [[ -s "$log" ]]; then
+            tail -n 6 "$log" >&2
+            printf '  Log  %s\n' "$log" >&2
+        else
+            rm -f "$log"
+        fi
+    elif (( warnings > 0 )) && [[ -s "$log" ]]; then
+        printf '  Log  %s\n' "$log"
+    else
+        rm -f "$log"
+    fi
+}
+trap finish EXIT
 
-info()  { echo -e "${CYAN}[cc-term]${NC} $*"; }
-ok()    { echo -e "${GREEN}[cc-term]${NC} $*"; }
-warn()  { echo -e "${YELLOW}[cc-term]${NC} $*"; }
-err()   { echo -e "${RED}[cc-term]${NC} $*" >&2; }
-
-# ----------------------------------------------------------
-# 1. Pre-flight checks
-# ----------------------------------------------------------
-if [[ "$(uname)" != "Darwin" ]]; then
-    err "cc-term is designed for macOS only."
+progress() {
+    if [[ "$tx_interactive" == true && -z "${NO_COLOR:-}" && "$verbose" == false ]]; then
+        printf '\r\033[2K  %s%02d/05%s  %s…%s  %s' "$tx_violet" "$phase" "$tx_reset" "$tx_pink" "$tx_reset" "$1"
+    elif [[ "$verbose" == true ]]; then
+        printf '  ·  %s\n' "$1"
+    fi
+}
+clear_progress() {
+    if [[ "$tx_interactive" == true && -z "${NO_COLOR:-}" && "$verbose" == false ]]; then
+        printf '\r\033[2K'
+    fi
+}
+stage() {
+    phase=$((phase+1))
+    phase_name=$1
+    progress "$1"
+}
+complete_stage() {
+    clear_progress
+    printf '  %s%02d/05%s  %s✓%s  ' "$tx_violet" "$phase" "$tx_reset" "$tx_mint" "$tx_reset"
+    if (( tx_cols >= 31 + ${#1} )); then
+        printf '%s%-17s%s  %s\n' "$tx_bold" "$phase_name" "$tx_reset" "$1"
+    else
+        printf '%s%s%s\n            %s\n' "$tx_bold" "$phase_name" "$tx_reset" "$1"
+    fi
+}
+warn() {
+    clear_progress
+    warnings=$((warnings+1))
+    printf '  %s!%s  %s\n' "$tx_warn" "$tx_reset" "$*" >&2
+}
+fail() {
+    clear_progress
+    printf '  %s!%s  %s\n' "$tx_error" "$tx_reset" "$*" >&2
     exit 1
-fi
+}
+run_step() {
+    if [[ "$verbose" == true ]]; then
+        "$@"
+    else
+        "$@" >> "$log" 2>&1
+    fi
+}
 
-# brew_run: always use the correct brew binary, handling Rosetta 2
 brew_run() {
     if [[ -f /opt/homebrew/bin/brew ]]; then
-        # ARM Homebrew (works natively or under Rosetta via arch -arm64)
         arch -arm64 /opt/homebrew/bin/brew "$@"
     elif [[ -f /usr/local/bin/brew ]]; then
         /usr/local/bin/brew "$@"
@@ -49,251 +100,217 @@ brew_run() {
     fi
 }
 
-# ----------------------------------------------------------
-# 2. Homebrew
-# ----------------------------------------------------------
-if ! command -v brew &>/dev/null && [[ ! -f /opt/homebrew/bin/brew ]] && [[ ! -f /usr/local/bin/brew ]]; then
-    warn "Homebrew is not installed."
-    echo ""
-    read -rp "$(echo -e "${CYAN}[cc-term]${NC} Install Homebrew now? [Y/n] ")" answer
-    answer="${answer:-Y}"
-    if [[ "$answer" =~ ^[Yy]$ ]]; then
-        info "Installing Homebrew..."
-        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-        # Add brew to current session PATH
-        if [[ -f /opt/homebrew/bin/brew ]]; then
-            eval "$(/opt/homebrew/bin/brew shellenv)"
-        elif [[ -f /usr/local/bin/brew ]]; then
-            eval "$(/usr/local/bin/brew shellenv)"
-        fi
-        ok "Homebrew installed."
-    else
-        err "Homebrew is required. Please install it first:"
-        err "  https://brew.sh"
-        exit 1
+tx_logo
+printf '\n'
+stage "System"
+[[ "$(uname -s)" == Darwin ]] || fail "ttyx requires macOS."
+if [[ -e "$CC_HOME" || -L "$CC_HOME" ]]; then
+    [[ -d "$CC_HOME" ]] || fail "~/.ttyx is not a directory."
+    if [[ -d "$LEGACY_HOME" && ! "$LEGACY_HOME" -ef "$CC_HOME" ]]; then
+        fail "Both ~/.ttyx and ~/.cc-term exist. No files were merged or replaced."
     fi
-else
-    ok "Homebrew already installed."
+elif [[ -L "$LEGACY_HOME" ]]; then
+    fail "The old location is a symbolic link. Resolve it before migrating."
 fi
 
-# ----------------------------------------------------------
-# 3. Install packages
-# ----------------------------------------------------------
-
-# --- Cask: iTerm2 ---
-# Check by .app existence (handles non-brew installs)
-if [[ -d "/Applications/iTerm.app" ]]; then
-    ok "  iterm2 (already installed)"
-else
-    info "  Installing iterm2..."
-    brew_run install --cask iterm2 || warn "  iterm2 install failed (install manually from https://iterm2.com)"
+unset HOMEBREW_ASK
+export HOMEBREW_NO_ASK=1
+if ! command -v brew &>/dev/null && [[ ! -x /opt/homebrew/bin/brew && ! -x /usr/local/bin/brew ]]; then
+    clear_progress
+    printf '  Installing Homebrew. macOS may request administrator access.\n'
+    brew_installer="$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    if ! sudo -n -v 2>/dev/null; then sudo -v; fi
+    NONINTERACTIVE=1 /bin/bash -c "$brew_installer"
+    eval "$(brew_run shellenv bash)"
 fi
+BREW_PREFIX="$(brew_run --prefix)"
+BREW_BIN="$BREW_PREFIX/bin"
+export PATH="$BREW_BIN:$PATH"
+complete_stage "macOS · Homebrew"
 
-# --- Formulae ---
-FORMULAE=(bash tmux vim bat btop duf tig lazygit qrencode python@3)
+stage "Dependencies"
+FORMULAE=(bash tmux ttyd vim bat btop duf tig lazygit qrencode)
+present=0
+added=0
+for pkg in "${FORMULAE[@]}"; do
+    if { [[ "$FORCE_INSTALL" == true ]] && brew_run list "$pkg" &>/dev/null; } ||
+       { [[ "$FORCE_INSTALL" != true ]] && command -v "$pkg" &>/dev/null; }; then
+        present=$((present+1))
+        continue
+    fi
+    progress "Installing $pkg"
+    if run_step brew_run install "$pkg"; then
+        added=$((added+1))
+    elif [[ "$pkg" == tmux || "$pkg" == ttyd ]]; then
+        fail "Homebrew could not install $pkg. Retry with brew install $pkg."
+    else
+        warn "Optional package unavailable: $pkg"
+    fi
+done
 
-# Map package names to binary names for fast detection (bash 3.2 compatible)
-pkg_to_bin() {
-    case "$1" in
-        python@3) echo "python3" ;;
-        *)        echo "$1" ;;
-    esac
+find_brew_python() {
+    local candidate
+    for candidate in "$BREW_PREFIX/bin/python3" \
+                     "$BREW_PREFIX"/opt/python@3.*/libexec/bin/python3 \
+                     "$BREW_PREFIX"/bin/python3.[0-9]*; do
+        [[ -x "$candidate" && "$candidate" != *-config ]] || continue
+        if "$candidate" -c 'import ssl, sys, venv; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    return 1
 }
 
-info "Installing formulae..."
-for pkg in "${FORMULAE[@]}"; do
-    bin_name="$(pkg_to_bin "$pkg")"
+if ! BREW_PYTHON3="$(find_brew_python)"; then
+    progress "Installing Python"
+    run_step brew_run install python
+    BREW_PYTHON3="$(find_brew_python)" || fail "Python 3.9+ is required. Try brew reinstall python."
+fi
+complete_stage "$present installed · $added added"
 
-    if [[ "$FORCE_INSTALL" == "true" ]]; then
-        if brew_run list "$pkg" &>/dev/null; then
-            ok "  $pkg (already installed)"
-        else
-            info "  Installing $pkg..."
-            brew_run install "$pkg" || warn "  $pkg install failed, skipping."
-        fi
-    else
-        if command -v "$bin_name" &>/dev/null; then
-            ok "  $pkg (already installed)"
-        else
-            info "  Installing $pkg..."
-            brew_run install "$pkg" || warn "  $pkg install failed, skipping."
-        fi
+# 3.2 Create or migrate the isolated directory. Older tmux clients may still
+# reference files and executables under the previous name.
+stage "Workspace"
+migration="~/.ttyx"
+if [[ ! -d "$CC_HOME" && -d "$LEGACY_HOME" ]]; then
+    [[ -x "$LEGACY_HOME/bin/ttyx" || -x "$LEGACY_HOME/bin/cc-term" ]] ||
+        fail "Unrecognized ~/.cc-term directory. Nothing moved."
+    mv "$LEGACY_HOME" "$CC_HOME"
+    if ! ln -s "$CC_HOME" "$LEGACY_HOME"; then
+        if [[ ! -e "$LEGACY_HOME" && ! -L "$LEGACY_HOME" ]]; then mv "$CC_HOME" "$LEGACY_HOME"; fi
+        fail "Cannot create the compatibility link at ~/.cc-term."
     fi
-done
-
-# ----------------------------------------------------------
-# 3.1 Detect brew prefix and Python path
-# ----------------------------------------------------------
-BREW_PREFIX="$(brew_run --prefix)"
-BREW_PYTHON3="${BREW_PREFIX}/bin/python3"
-if [[ ! -x "$BREW_PYTHON3" ]]; then
-    # Fallback: find python3 from brew's python@3 package
-    BREW_PYTHON3="$(brew_run --prefix python@3)/bin/python3"
+    migration="~/.cc-term → ~/.ttyx"
 fi
-if [[ ! -x "$BREW_PYTHON3" ]]; then
-    err "python3 not found in brew. Please run: brew install python@3"
-    exit 1
-fi
-ok "Using Python: $BREW_PYTHON3"
-
-# ----------------------------------------------------------
-# 3.2 Create isolated Python venv
-# ----------------------------------------------------------
+mkdir -p "$CC_HOME"/{bin,config,run,state}
+chmod 700 "$CC_HOME" "$CC_HOME/run" "$CC_HOME/state"
 CC_VENV="$CC_HOME/venv"
 CC_PYTHON="$CC_VENV/bin/python"
-if [[ ! -f "$CC_PYTHON" ]]; then
-    info "Creating Python venv at $CC_VENV ..."
-    "$BREW_PYTHON3" -m venv "$CC_VENV"
-    ok "Python venv created."
-else
-    ok "Python venv already exists."
+if [[ ! -x "$CC_PYTHON" ]] || ! "$CC_PYTHON" -c 'import ssl, sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1; then
+    progress "Creating Python environment"
+    run_step "$BREW_PYTHON3" -m venv "$CC_VENV"
 fi
+complete_stage "$migration · $("$CC_PYTHON" -V)"
 
-# ----------------------------------------------------------
-# 4. Install imgcat (iTerm2 shell utility)
-# ----------------------------------------------------------
+stage "Terminal tools"
 IMGCAT_PATH="$CC_HOME/bin/imgcat"
-mkdir -p "$CC_HOME/bin"
-if [[ ! -f "$IMGCAT_PATH" ]]; then
-    info "Downloading imgcat..."
-    curl -fsSL "https://iterm2.com/utilities/imgcat" -o "$IMGCAT_PATH"
-    chmod +x "$IMGCAT_PATH"
-    ok "imgcat installed."
-else
-    ok "imgcat already installed."
+if [[ ! -f "$IMGCAT_PATH" && ( -d /Applications/iTerm.app || -d "$HOME/Applications/iTerm.app" ) ]]; then
+    progress "Downloading imgcat"
+    if run_step curl -fsSL --max-time 30 https://iterm2.com/utilities/imgcat -o "$IMGCAT_PATH.new"; then
+        chmod +x "$IMGCAT_PATH.new"
+        mv "$IMGCAT_PATH.new" "$IMGCAT_PATH"
+    else
+        warn "Optional iTerm2 image viewer unavailable."
+    fi
 fi
-
-# ----------------------------------------------------------
-# 5. Install TPM (Tmux Plugin Manager)
-# ----------------------------------------------------------
 TPM_DIR="$CC_HOME/tmux/plugins/tpm"
 if [[ ! -d "$TPM_DIR" ]]; then
-    info "Installing Tmux Plugin Manager (TPM)..."
-    git clone https://github.com/tmux-plugins/tpm "$TPM_DIR"
-    ok "TPM installed."
-else
-    ok "TPM already installed."
+    progress "Downloading tmux plugins"
+    run_step git clone --depth 1 https://github.com/tmux-plugins/tpm "$TPM_DIR" ||
+        warn "Plugin manager unavailable. Session commands will still work."
 fi
+complete_stage "tmux · ttyd"
 
-# ----------------------------------------------------------
-# 6. Deploy config files
-# ----------------------------------------------------------
-info "Deploying configuration to $CC_HOME ..."
-
-mkdir -p "$CC_HOME/config"
-
-cp "$SCRIPT_DIR/config/bash_profile" "$CC_HOME/config/bash_profile"
-cp "$SCRIPT_DIR/config/tmux.conf"    "$CC_HOME/config/tmux.conf"
-cp "$SCRIPT_DIR/config/vimrc"        "$CC_HOME/config/vimrc"
-
-# Deploy remote access files
-mkdir -p "$CC_HOME/config/remote"
-cp "$SCRIPT_DIR/config/remote/index.html" "$CC_HOME/config/remote/index.html"
-
-# Deploy ttyd access files
-mkdir -p "$CC_HOME/config/ttyd"
-cp "$SCRIPT_DIR/config/ttyd/index.html" "$CC_HOME/config/ttyd/index.html"
-cp "$SCRIPT_DIR/config/ttyd/ttyd.conf" "$CC_HOME/config/ttyd/ttyd.conf"
-
-# Deploy homepage files
-mkdir -p "$CC_HOME/config/homepage"
-if [[ -f "$SCRIPT_DIR/config/homepage/index.html" ]]; then
-    cp "$SCRIPT_DIR/config/homepage/index.html" "$CC_HOME/config/homepage/index.html"
-fi
-if [[ -f "$SCRIPT_DIR/config/homepage/docs.html" ]]; then
-    cp "$SCRIPT_DIR/config/homepage/docs.html" "$CC_HOME/config/homepage/docs.html"
-fi
-
-# Copy launchers and servers
-cp "$SCRIPT_DIR/bin/_cc-term-core" "$CC_HOME/bin/_cc-term-core"
-cp "$SCRIPT_DIR/bin/cc-term" "$CC_HOME/bin/cc-term"
-cp "$SCRIPT_DIR/bin/cc-remote-server.py" "$CC_HOME/bin/cc-remote-server.py"
-cp "$SCRIPT_DIR/bin/cc-relay-server.py" "$CC_HOME/bin/cc-relay-server.py"
-cp "$SCRIPT_DIR/bin/cc-proxy-server.py" "$CC_HOME/bin/cc-proxy-server.py"
-cp "$SCRIPT_DIR/bin/cc-tunnel-client.py" "$CC_HOME/bin/cc-tunnel-client.py"
-cp "$SCRIPT_DIR/bin/cc-tmate-manager.py" "$CC_HOME/bin/cc-tmate-manager.py"
-cp "$SCRIPT_DIR/bin/cc-state-manager.py" "$CC_HOME/bin/cc-state-manager.py"
-cp "$SCRIPT_DIR/bin/cc-provider-manager.py" "$CC_HOME/bin/cc-provider-manager.py"
-chmod +x "$CC_HOME/bin/_cc-term-core" "$CC_HOME/bin/cc-term"
-
-# Deploy cc-remote-status.sh
-if [[ -f "$SCRIPT_DIR/bin/cc-remote-status.sh" ]]; then
-    cp "$SCRIPT_DIR/bin/cc-remote-status.sh" "$CC_HOME/bin/cc-remote-status.sh"
-    chmod +x "$CC_HOME/bin/cc-remote-status.sh"
-fi
-
-# Deploy provider scripts
-mkdir -p "$CC_HOME/providers"
-for script in "$SCRIPT_DIR"/providers/*.sh; do
-    [[ -f "$script" ]] && cp "$script" "$CC_HOME/providers/"
+stage "Configuration"
+# Update stock files only. Never overwrite local edits on upgrade.
+config_file() {
+    local name=$1 previous=$2
+    local dest="$CC_HOME/config/$name" src="$SCRIPT_DIR/config/$name"
+    local record="$CC_HOME/config/.$name.sha256" actual
+    if [[ -e "$dest" || -L "$dest" ]]; then
+        actual=$(shasum -a 256 "$dest" | awk '{print $1}')
+        if [[ -L "$dest" ]] || { [[ "$actual" != "$previous" ]] &&
+            [[ "$actual" != "$(cat "$record" 2>/dev/null || true)" ]] && ! cmp -s "$src" "$dest"; }; then
+            cp "$src" "$dest.dist"
+            warn "Kept custom $name. New defaults saved as $name.dist."
+            return
+        fi
+    fi
+    cp "$src" "$dest"
+    shasum -a 256 "$src" | awk '{print $1}' > "$record"
+}
+install -m 644 "$SCRIPT_DIR/config/completion.sh" "$CC_HOME/config/completion.sh"
+config_file bash_profile 33e4f98131285f6efd66b12d6b434e95afea88ed38eff3baa125ae1a67342868
+config_file tmux.conf e7b5eba687fb6db110a474b334121050587e41403a9084025171cf58ee63135e
+config_file vimrc f46b7e79529a392a3176765455ab4f53385afff44060606ef561745360e5907a
+for folder in remote ttyd homepage; do
+    mkdir -p "$CC_HOME/config/$folder"
+    cp "$SCRIPT_DIR/config/$folder/"*.html "$CC_HOME/config/$folder/"
 done
-
-# Create run and state directories
-mkdir -p "$CC_HOME/run"
-mkdir -p "$CC_HOME/state"
-
-ok "Configuration deployed."
-
-# ----------------------------------------------------------
-# 7. Preserve existing providers
-# ----------------------------------------------------------
-info "Preserving existing providers..."
-if [[ -f "$CC_HOME/providers.json" ]]; then
-    ok "Existing providers.json preserved."
-else
-    info "No providers.json yet — add one later with: cc-term -provider -new ..."
+cp "$SCRIPT_DIR/config/ttyd/ttyd.conf" "$CC_HOME/config/ttyd/"
+for file in ttyx-ui.sh ttyx_ui.py ttyx_terminal.py ttyx_plan.py ttyx_auth.py ttyx_billing.py cc-theme.py \
+            cc-tokens.py cc-remote-server.py cc-relay-server.py cc-proxy-server.py \
+            cc-tunnel-client.py cc-tmate-manager.py cc-state-manager.py \
+            cc-remote-status.sh _cc-term-core cc-term ttyx; do
+    case "$file" in
+        ttyx|cc-term|_cc-term-core|cc-remote-status.sh) perms=755 ;;
+        *) perms=644 ;;
+    esac
+    install -m "$perms" "$SCRIPT_DIR/bin/$file" "$CC_HOME/bin/$file.new"
+    mv -f "$CC_HOME/bin/$file.new" "$CC_HOME/bin/$file"
+done
+if [[ -x "$TPM_DIR/bin/install_plugins" ]]; then
+    progress "Checking tmux plugins"
+    TMUX_PLUGIN_MANAGER_PATH="$CC_HOME/tmux/plugins" run_step "$TPM_DIR/bin/install_plugins" ||
+        warn "Some tmux plugins could not be installed."
 fi
-"$CC_PYTHON" "$CC_HOME/bin/cc-provider-manager.py" seed >/dev/null 2>&1 || true
+launcher=ttyx
+for name in ttyx cc-term; do
+    link="$BREW_BIN/$name"
+    target="$CC_HOME/bin/$name"
+    if [[ -L "$link" && "$(readlink "$link")" == "$target" ]]; then
+        continue
+    elif [[ -L "$link" && "$(readlink "$link")" == "$LEGACY_HOME/bin/$name" ]]; then
+        ln -sfn "$target" "$link"
+    elif [[ -e "$link" || -L "$link" ]] || ! ln -s "$target" "$link"; then
+        warn "Could not link $name. Kept the existing path at $link."
+        if [[ "$name" == ttyx ]]; then launcher='~/.ttyx/bin/ttyx'; fi
+    fi
+done
+run_step "$CC_HOME/bin/ttyx" -h
+# Login Bash reads only the first available profile. Avoid shadowing .profile.
+register_completion() {
+    local file="$1" loader="$2"
+    if [[ -f "$file" ]] && grep -Fqx "$loader" "$file"; then
+        return 0
+    fi
+    if [[ ( -e "$file" && ! -f "$file" ) || ( -L "$file" && ! -e "$file" ) ]]; then
+        warn "Skipped non-regular startup file: $file"
+        return 1
+    fi
+    if ! (umask 077; printf '\n%s\n' "$loader" >> "$file"); then
+        warn "Could not enable Tab completion in $file"
+        return 1
+    fi
+}
 
-# ----------------------------------------------------------
-# 8. Install tmux plugins via TPM
-# ----------------------------------------------------------
-info "Installing tmux plugins..."
-TMUX_PLUGIN_MANAGER_PATH="$CC_HOME/tmux/plugins" "$TPM_DIR/bin/install_plugins" || warn "TPM plugin install skipped (tmux may not be running)."
-
-# ----------------------------------------------------------
-# 9. Create symlinks in brew prefix bin
-# ----------------------------------------------------------
-BREW_BIN="${BREW_PREFIX}/bin"
-PRIMARY_LINK="${BREW_BIN}/cc-term"
-
-if [[ -L "$PRIMARY_LINK" || -f "$PRIMARY_LINK" ]]; then
-    rm -f "$PRIMARY_LINK"
+completion_status="Shell · Vim · CLI"
+if [[ "$enable_completion" == true ]]; then
+    bash_login="$HOME/.bash_profile"
+    for profile in "$HOME"/.bash_profile "$HOME"/.bash_login "$HOME"/.profile; do
+        if [[ -f "$profile" && -r "$profile" ]]; then
+            bash_login="$profile"
+            break
+        fi
+    done
+    bash_hook='if [ -n "${BASH_VERSION:-}" ] && [ -r "$HOME/.ttyx/config/completion.sh" ]; then . "$HOME/.ttyx/config/completion.sh"; fi # ttyx tab completion'
+    zsh_hook='if [[ -r "$HOME/.ttyx/config/completion.sh" ]]; then source "$HOME/.ttyx/config/completion.sh"; fi # ttyx tab completion'
+    completion_status="Tab completion · Bash + Zsh"
+    register_completion "$bash_login" "$bash_hook" || completion_status="Check startup files"
+    register_completion "$HOME/.bashrc" "$bash_hook" || completion_status="Check startup files"
+    register_completion "${ZDOTDIR:-$HOME}/.zshrc" "$zsh_hook" || completion_status="Check startup files"
 fi
-
-if ln -sf "$CC_HOME/bin/cc-term" "$PRIMARY_LINK" 2>/dev/null; then
-    ok "Symlinked cc-term -> $PRIMARY_LINK"
-else
-    warn "Could not create symlink at $PRIMARY_LINK."
-    warn "You can run cc-term directly: $CC_HOME/bin/cc-term"
+complete_stage "$completion_status"
+printf '\n  %s%s◆  TTYX READY%s  %s/  %ss%s\n' "$tx_bold" "$tx_mint" "$tx_reset" "$tx_muted" "$SECONDS" "$tx_reset"
+if (( warnings > 0 )); then
+    printf '  %sReview the warnings above (%s).%s\n' "$tx_warn" "$warnings" "$tx_reset"
 fi
-
-# ----------------------------------------------------------
-# Done
-# ----------------------------------------------------------
-echo ""
-ok "============================================"
-ok " cc-term installed successfully!"
-ok "============================================"
-echo ""
-info "List with:         cc-term -ls"
-info "Launch with:       cc-term"
-info "Named tab:         cc-term [-new] <name>"
-info "Remote:            cc-term <name> -r"
-info "List Providers:    cc-term -p -ls"
-info "Add Providers:     cc-term -p -new -api <url> -key <key>"
-info "Config dir:        ~/.cc-term"
-echo ""
-
-# ----------------------------------------------------------
-# Auto-reload if running inside cc-term
-# ----------------------------------------------------------
-if [[ -n "${CC_TERM_PROFILE_LOADED:-}" ]]; then
-    # shellcheck disable=SC1091
-    source "$CC_HOME/config/bash_profile"
-    ok "Auto backup & recovery enabled..."
-    echo ""
+printf '\n'
+tx_item "$launcher work" "Start or resume a session"
+tx_item "$launcher work -r" "Share it in a browser" "$tx_violet"
+tx_item "$launcher -h" "Browse commands" "$tx_pink"
+if [[ "$enable_completion" == true ]]; then
+    printf '\n  %sTab completion in new shells · %sttyx %s<Tab>%s\n' "$tx_muted" "$tx_mint" "$tx_pink" "$tx_reset"
 fi
-
-info "Enjoy your CC coding journey 🚀"
-echo ""
+printf '\n'

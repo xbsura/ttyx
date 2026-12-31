@@ -6,7 +6,7 @@ rm -rf "$PACKAGE_DIR"
 mkdir -p "$PACKAGE_DIR"/{bin,config/ttyd,deploy}
 
 echo "==> Copying files..."
-cp ../bin/cc-proxy-server.py "$PACKAGE_DIR/bin/"
+cp ../bin/cc-proxy-server.py ../bin/ttyx_billing.py ../bin/ttyx_auth.py "$PACKAGE_DIR/bin/"
 cp ../config/ttyd/index.html "$PACKAGE_DIR/config/ttyd/"
 cp setup-server.sh nginx.conf "$PACKAGE_DIR/deploy/"
 

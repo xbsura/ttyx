@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-cc-term tmate manager
+ttyx tmate manager
 
 Creates one detached tmate relay per selected tmux session and serves a
 lightweight index page listing the generated web/SSH links.
@@ -56,7 +56,7 @@ class TmateManagerServer:
             with open(path, "r") as handle:
                 return handle.read()
         except FileNotFoundError:
-            return "<html><body><h1>cc-term: tmate index not found</h1></body></html>"
+            return "<html><body><h1>ttyx: tmate index not found</h1></body></html>"
 
     def _get_excluded_sessions(self):
         if not self.exclude_file:
@@ -492,7 +492,7 @@ def parse_sessions(raw_sessions):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="cc-term tmate manager")
+    parser = argparse.ArgumentParser(description="ttyx tmate manager")
     parser.add_argument("--port", type=int, default=9998)
     parser.add_argument("--html", type=str, required=True)
     parser.add_argument("--tmux-conf", type=str, required=True)

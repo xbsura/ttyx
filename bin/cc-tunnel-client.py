@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-cc-term tunnel client
+ttyx tunnel client
 
 Establishes a WebSocket reverse tunnel from the local machine to a remote
-cc-term proxy server, replacing SSH reverse tunnels.
+ttyx proxy server, replacing SSH reverse tunnels.
 
 Protocol:
   Control channel: persistent WebSocket to /api/tunnel?token=TOKEN
@@ -105,6 +105,7 @@ class TunnelClient:
         self.name = name
         self._shutdown = False
         self._ctrl_writer = None
+        self._connections = set()
 
     # -- public entry -------------------------------------------------------
 
@@ -180,6 +181,8 @@ class TunnelClient:
         )
         body = json.dumps({
             "kind": "tunnel",
+            "username": os.getenv("CC_TUNNEL_USER", ""),
+            "password": os.getenv("CC_TUNNEL_PASSWORD", ""),
             "token": self.token,
             "agg_key": self.agg_key,
             "agg_secret": self.agg_secret,
@@ -247,7 +250,11 @@ class TunnelClient:
             elif action == "connect":
                 conn_id = msg.get("conn_id")
                 if conn_id:
-                    asyncio.ensure_future(self._handle_connect(conn_id))
+                    # The event loop keeps weak references. Hold each connection
+                    # through its handshake and bridge, then release it on completion.
+                    task = asyncio.create_task(self._handle_connect(conn_id))
+                    self._connections.add(task)
+                    task.add_done_callback(self._connections.discard)
 
     async def _handle_connect(self, conn_id):
         """Open data channel to server + TCP to local ttyd, bridge them."""
@@ -387,11 +394,7 @@ class TunnelClient:
         await asyncio.gather(pipe(a_reader, b_writer), pipe(b_reader, a_writer))
 
     def _ssl_context(self):
-        ctx = ssl.create_default_context()
-        # Allow self-signed certs commonly used for dev tunnels
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
-        return ctx
+        return ssl.create_default_context()
 
     @staticmethod
     def _log(msg):
@@ -453,7 +456,7 @@ def parse_server_url(url):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="cc-term tunnel client")
+    parser = argparse.ArgumentParser(description="ttyx tunnel client")
     parser.add_argument("--server", required=True,
                         help="Remote proxy URL (ws:// or wss://)")
     parser.add_argument("--token", required=True,
@@ -462,7 +465,7 @@ def main():
                         help="Local ttyd port to tunnel (default: 17681)")
     parser.add_argument("--agg-key", default="",
                         help="Aggregate key for re-registration")
-    parser.add_argument("--agg-secret", default="",
+    parser.add_argument("--agg-secret", default=os.environ.get("CC_TUNNEL_AGG_SECRET", ""),
                         help="Aggregate secret for re-registration")
     parser.add_argument("--name", default="",
                         help="Session name for re-registration")
@@ -484,6 +487,11 @@ def main():
     try:
         loop.run_until_complete(client.run())
     finally:
+        pending = asyncio.all_tasks(loop)
+        for task in pending:
+            task.cancel()
+        if pending:
+            loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
         loop.close()
 
 

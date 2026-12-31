@@ -1,6 +1,6 @@
 # Security
 
-This document describes the security mechanisms used in cc-term's remote access system.
+This document describes the security mechanisms used in ttyx's remote access system.
 
 ## Session Registration Authentication
 
@@ -10,13 +10,13 @@ The proxy server optionally accepts a `--token` flag at startup. When set, the `
 
 ## Session Access Tokens
 
-Each registered session receives a 24-byte random hex token (`openssl rand -hex 12`, 96 bits of entropy). The session URL is `https://domain/t/<token>/`. The token is the primary access credential — brute-force guessing 96 random bits is computationally infeasible.
+Each registered session receives a 12-byte random token encoded as hex (`openssl rand -hex 12`, 96 bits of entropy). The session URL is `https://domain/<group>/<token>/`. The token is the primary access credential — brute-force guessing 96 random bits is computationally infeasible.
 
 Invalid token requests are intentionally delayed by 3 seconds before returning a 404 response, preventing rapid enumeration.
 
 ## HTTP Basic Auth (Optional)
 
-Sessions can be registered with `-u <username> -p <password>`. When set, the proxy server enforces HTTP Basic Auth on the `/t/<token>/` path. The browser prompts for credentials before the WebSocket connection is established.
+Sessions can be registered with `-u <username> -p <password>`. When set, the proxy server enforces HTTP Basic Auth on the `/<group>/<token>/` path. The browser prompts for credentials before the WebSocket connection is established.
 
 Credentials are stored in the proxy server's process memory only — never written to disk.
 
@@ -35,4 +35,10 @@ For remote access through NAT, `cc-tunnel-client.py` establishes a persistent We
 
 ## In-Memory State
 
-All session metadata, credentials, and authentication state are stored in the proxy server's process memory. A server restart clears everything, requiring clients to re-register.
+Session routes live in memory. Tunnel clients re-register after a restart. Group credentials persist in the relay state directory and the local installation's run directory. Protect the group secret like a password. It authorizes mapping registration. Billing also requires a signed-in device token. A terminal viewer can act as your local user, so keep terminal links private.
+
+## Subscription data
+
+The CLI saves a revocable, device-specific session in `~/.ttyx/run/account.json` with owner-only permissions. Signing out or revoking a device ends billing access. Stop remote mappings separately. Anyone with an interactive terminal can act as the local user and may read their files.
+
+The relay stores account identifiers, passkey public keys, device names, session token hashes, Stripe customer references, event IDs and entitlement dates in SQLite. Stripe secrets are loaded only on the relay. The CLI opens Stripe in the local browser and never handles card data. See [operator setup](deploy/STRIPE.md).

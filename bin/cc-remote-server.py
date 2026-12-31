@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-cc-term remote server
+ttyx remote server
 Pure Python WebSocket terminal server (no external dependencies).
 Serves a mobile-optimized web terminal that connects to tmux sessions.
 """
@@ -111,7 +111,7 @@ class RemoteTerminalServer:
             with open(path, "r") as f:
                 return f.read()
         except FileNotFoundError:
-            return "<html><body><h1>cc-term: index.html not found</h1></body></html>"
+            return "<html><body><h1>ttyx: index.html not found</h1></body></html>"
 
     def _get_excluded_sessions(self):
         """Read excluded session names from file (re-read each time for live updates)."""
@@ -313,11 +313,11 @@ class RemoteTerminalServer:
             env["CC_REMOTE"] = "1"
 
             if session_name:
-                # Attach to specific tmux session (cc-term socket)
-                tmux_conf = os.path.expanduser("~/.cc-term/config/tmux.conf")
+                # Attach to specific tmux session (ttyx socket)
+                tmux_conf = os.path.expanduser("~/.ttyx/config/tmux.conf")
                 os.execvpe("tmux", [
                     "tmux", "-L", "cc-term", "-f", tmux_conf,
-                    "new-session", "-A", "-s", session_name
+                    "attach-session", "-t", "="+session_name
                 ], env)
             else:
                 # Start bash with our profile (user can attach tmux manually)
@@ -434,7 +434,7 @@ def pty_read(fd):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="cc-term remote server")
+    parser = argparse.ArgumentParser(description="ttyx remote server")
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--token", type=str, default="")
     parser.add_argument("--html", type=str, required=True)

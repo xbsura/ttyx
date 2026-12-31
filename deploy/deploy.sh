@@ -21,7 +21,7 @@ source venv/bin/activate
 
 echo "==> Copying proxy server files..."
 # Assume files are uploaded to /tmp/cc-term-deploy/
-cp /tmp/cc-term-deploy/cc-proxy-server.py bin/
+cp /tmp/cc-term-deploy/{cc-proxy-server.py,ttyx_billing.py,ttyx_auth.py} bin/
 chmod +x bin/cc-proxy-server.py
 
 echo "==> Creating systemd service..."

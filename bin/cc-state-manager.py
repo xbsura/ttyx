@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """
-cc-term state manager — save and restore tmux sessions.
+ttyx state manager — save and restore tmux sessions.
 Pure Python, no external dependencies.
 """
 
+import ttyx_plan
 import json
 import os
 import subprocess
 import sys
 from datetime import datetime
 
-CC_HOME = os.path.expanduser("~/.cc-term")
+CC_HOME = os.path.expanduser("~/.ttyx")
 STATE_DIR = os.path.join(CC_HOME, "state")
 STATE_FILE = os.path.join(STATE_DIR, "snapshot.json")
 TMUX_CONF = os.path.join(CC_HOME, "config/tmux.conf")
@@ -24,10 +25,10 @@ R = "\033[0;31m"
 B = "\033[1m"
 NC = "\033[0m"
 
-def info(msg):  print(f"{C}[cc-term]{NC} {msg}")
-def ok(msg):    print(f"{G}[cc-term]{NC} {msg}")
-def warn(msg):  print(f"{Y}[cc-term]{NC} {msg}")
-def err(msg):   print(f"{R}[cc-term]{NC} {msg}", file=sys.stderr)
+def info(msg):  print(f"{C}[ttyx]{NC} {msg}")
+def ok(msg):    print(f"{G}[ttyx]{NC} {msg}")
+def warn(msg):  print(f"{Y}[ttyx]{NC} {msg}")
+def err(msg):   print(f"{R}[ttyx]{NC} {msg}", file=sys.stderr)
 
 
 def run_tmux(*args, check=False):
@@ -174,7 +175,7 @@ def save():
 def recover():
     """Restore tmux sessions from the saved snapshot."""
     if not os.path.exists(STATE_FILE):
-        err("No saved state found. Run 'cc-term save' first.")
+        err("No saved state found. Run 'ttyx save' first.")
         return False
 
     with open(STATE_FILE, "r") as f:
@@ -205,13 +206,16 @@ def recover():
         cwd0 = _valid_dir(p0.get("cwd") if p0 else "")
         w0_idx = w0.get("index", "1")
 
-        run_tmux(
-            "new-session", "-d",
-            "-s", sname,
-            "-n", w0.get("name", ""),
-            "-c", cwd0,
-            "-x", "200", "-y", "50"
-        )
+        with ttyx_plan.locked("sessions"):
+            try:
+                ttyx_plan.allow_new(ttyx_plan.local_names(), sname)
+            except RuntimeError as exc:
+                warn(str(exc))
+                break
+            if run_tmux("new-session", "-d", "-s", sname, "-n", w0.get("name", ""),
+                        "-c", cwd0, "-x", "200", "-y", "50", check=True) is None:
+                warn(f"Could not restore {sname}")
+                continue
 
         # Extra panes in the first window (use base index since it's the first window created)
         first_win_actual = run_tmux(
@@ -276,7 +280,7 @@ def recover():
             safe_cwd = cwd.replace("'", "'\\''")
             run_tmux(
                 "send-keys", "-t", target,
-                f"cd '{safe_cwd}' && ccs -c",
+                f"cd '{safe_cwd}' && claude --continue",
                 "Enter"
             )
             ok(f"  Resumed in {target} -> {cwd}")
@@ -317,7 +321,7 @@ def _create_panes_target(session, win_idx, window, fallback_cwd, skip_first=Fals
 def show():
     """Display the saved snapshot info."""
     if not os.path.exists(STATE_FILE):
-        warn("No saved state. Run 'cc-term save' first.")
+        warn("No saved state. Run 'ttyx save' first.")
         return
 
     with open(STATE_FILE, "r") as f:

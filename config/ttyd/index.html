@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>cc-term</title>
+    <title>ttyx</title>
     <style>
         :root {
             color-scheme: dark;
@@ -795,7 +795,7 @@
         <header class="chrome">
             <div class="chrome-left">
                 <div class="chrome-title">
-                    <h1><a href="https://ttyd.ink" style="color:inherit;text-decoration:none">cc-term</a></h1>
+                    <h1><a href="https://ttyd.ink" style="color:inherit;text-decoration:none">ttyx</a></h1>
                 </div>
             </div>
             <div class="chrome-right">
@@ -857,7 +857,7 @@
 
                     <div id="empty-state" class="empty-state hidden">
                         <p>No sessions available</p>
-                        <small>Run <code>cc-term -r &lt;name&gt;</code> first, then refresh this page.</small>
+                        <small>Run <code>ttyx -r &lt;name&gt;</code> first, then refresh this page.</small>
                     </div>
 
                     <div id="mobile-sheet" class="mobile-sheet hidden">
@@ -1101,7 +1101,7 @@
                 elements.viewerSubtitle.textContent = 'Terminal view';
                 elements.mobileHeaderTitle.textContent = 'Select session';
                 elements.mobileHeaderSubtitle.textContent = 'Choose a session, then a pane';
-                document.title = 'cc-term';
+                document.title = 'ttyx';
                 return;
             }
 
@@ -1111,7 +1111,7 @@
                 elements.viewerSubtitle.textContent = `Pane ${state.activePane.pane_index} focused`;
                 elements.mobileHeaderTitle.textContent = state.activeName;
                 elements.mobileHeaderSubtitle.textContent = paneText;
-                document.title = `${state.activeName} · pane ${state.activePane.pane_index} · cc-term`;
+                document.title = `${state.activeName} · pane ${state.activePane.pane_index} · ttyx`;
                 return;
             }
 
@@ -1121,7 +1121,7 @@
             elements.viewerSubtitle.textContent = '';
             elements.mobileHeaderTitle.textContent = state.activeName;
             elements.mobileHeaderSubtitle.textContent = 'Full session view';
-            document.title = `${state.activeName} · cc-term`;
+            document.title = `${state.activeName} · ttyx`;
         }
 
         function renderDesktopTabs() {
@@ -1182,7 +1182,7 @@
             elements.mobileBackButton.textContent = 'Close';
 
             if (!state.sessions.length) {
-                elements.mobileSheetBody.innerHTML = '<div class="mobile-note">No sessions available. Run <code>cc-term -r &lt;name&gt;</code> first, then refresh.</div>';
+                elements.mobileSheetBody.innerHTML = '<div class="mobile-note">No sessions available. Run <code>ttyx -r &lt;name&gt;</code> first, then refresh.</div>';
                 return;
             }
 

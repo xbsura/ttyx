@@ -22,7 +22,13 @@ ttyx work -r     # Enable browser access for work and print both links
 
 Run the last command only when you want remote access. You can also use `ttyx work -r` directly to create a new session with remote access enabled.
 
-The commands in this README use the current **ttyx** release from [ttyd.ink](https://ttyd.ink/). The source checkout contains the [earlier `cc-term` client](https://github.com/xbsura/ttyx/blob/362e7b71e096029991d5ba7c43002b96a410f9d6/README.md#commands) and the Python relay. Use the website installer for the current Mac CLI and the checkout for the [self-hosted relay](#self-host-a-relay).
+To install from source on your Mac, run the same setup script from your checkout.
+
+```bash
+git clone https://github.com/xbsura/ttyx.git
+cd ttyx
+./install.sh
+```
 
 <details>
 <summary>Installation screenshot, terminal selection and Tab completion</summary>

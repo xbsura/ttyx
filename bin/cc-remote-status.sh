@@ -2,7 +2,7 @@
 # cc-remote-status.sh — tmux status-right component
 # Shows remote registration status for the current session
 # Output: tmux-formatted string or nothing
-CC_HOME="$HOME/.cc-term"
+CC_HOME="$HOME/.ttyx"
 s="${1:-}"
 [[ -z "$s" ]] && exit 0
 

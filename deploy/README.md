@@ -16,7 +16,7 @@ The browser controls a process running on your Mac. The relay terminates TLS and
 - Put only trusted source addresses in `TTYX_ALLOWED_IPS`. Use a quoted, space-separated list of IPv4 or IPv6 addresses or CIDRs. The allowlist covers both registration and browsing. Anyone on an allowed network shares the same trust boundary. Use a private VPN exit if a shared office or mobile carrier address is too broad.
 - This configuration checks the [direct peer IP](https://caddyserver.com/docs/caddyfile/matchers#remote-ip). Avoid a CDN or another reverse proxy in front of it. A proxy can make every request appear to come from one allowed address.
 - Keep `.env` private. Do not publish port 9999, enable public access to the registration API or record full URLs in logs. A session link grants access to a terminal. A directory link can reveal other session links.
-- Use the current [Mac client](https://ttyd.ink/install). The self-hosted relay serves tunnels and a browser session directory. It has no hosted checkout or account portal. The repository version of the directory may display its earlier name, `cc-term`.
+- Use the current [Mac client](https://ttyd.ink/install). The self-hosted relay serves tunnels and a browser session directory. It has no hosted checkout or account portal.
 
 ## Check the deployment
 

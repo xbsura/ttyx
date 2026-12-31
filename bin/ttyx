@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+CC_HOME="${CC_HOME:-$HOME/.ttyx}"
+CC_PYTHON="$CC_HOME/venv/bin/python"
+CORE_BIN="$SCRIPT_DIR/_cc-term-core"
+if [[ ! -x "$CORE_BIN" && -x "$CC_HOME/bin/_cc-term-core" ]]; then
+    CORE_BIN="$CC_HOME/bin/_cc-term-core"
+fi
+usage() {
+    local ui="$SCRIPT_DIR/ttyx-ui.sh"
+    [[ -r "$ui" ]] || ui="$CC_HOME/bin/ttyx-ui.sh"
+    source "$ui"
+    tx_header "Terminal Session Manager"
+    tx_section '01' 'EVERYDAY'
+    tx_item 'ttyx [name] [-r]' 'Open or resume a session. Add -r for remote access'
+    tx_item 'ttyx -ls' 'List active sessions'
+    tx_item 'ttyx -delete <name>' 'End a session and its mapping'
+    tx_section '02' 'REMOTE ACCESS' "$tx_violet"
+    tx_item 'ttyx -r' 'Show session links and user links' "$tx_violet"
+    tx_item 'ttyx work -r' 'Enable remote access for work' "$tx_violet"
+    if [[ "${1:-}" == full ]]; then
+        tx_item 'ttyx -server -stop' 'Stop all remote access' "$tx_violet"
+        tx_item 'ttyx -server' 'Start a local relay on port 9999' "$tx_violet"
+        tx_item '-u USER -p PASS' 'Protect remote access' "$tx_violet"
+        tx_item '-s' 'Skip this session in bulk mapping' "$tx_violet"
+    fi
+    printf '  %sOutside tmux, ttyx -r maps all non-private sessions.%s\n' "$tx_muted" "$tx_reset"
+    tx_section '03' 'PLAN & BILLING' "$tx_pink"
+    tx_item 'ttyx login' 'Sign in through your browser' "$tx_pink"
+    tx_item 'ttyx plan' 'Check your account, plan and session limit' "$tx_pink"
+    tx_item 'ttyx upgrade' 'Subscribe to Pro · CNY 9.90/mo' "$tx_pink"
+    tx_item 'ttyx billing' 'Invoices, payment method, cancel' "$tx_pink"
+    if [[ "${1:-}" == full ]]; then
+        tx_item 'ttyx whoami' 'Show the signed-in account' "$tx_pink"
+        tx_item 'ttyx devices' 'List signed-in devices' "$tx_pink"
+        tx_item 'ttyx devices --revoke ID' 'Sign out a device' "$tx_pink"
+        tx_item 'ttyx logout' 'Sign out on this Mac' "$tx_pink"
+    fi
+    tx_section '04' 'TOOLKIT'
+    tx_item 'ttyx terminals [-i]' 'List terminals. Add -i to install missing apps'
+    tx_item 'ttyx token' "Show today's token usage by agent"
+    if [[ "${1:-}" == full ]]; then
+        tx_item 'ttyx token --days 7' 'Daily breakdown and token trend'
+        tx_item 'ttyx token --days 7 --json' 'Export exact counts as JSON'
+        tx_section '05' 'WORKSPACE'
+        tx_item 'ttyx' 'Open the default main session'
+        tx_item 'ttyx --terminal kitty work' 'Override TTYX_TERMINAL'
+        tx_item 'ttyx save' 'Save windows and panes'
+        tx_item 'ttyx show' 'Inspect the saved snapshot'
+        tx_item 'ttyx recover' 'Restore sessions and layouts'
+        tx_item 'ttyx --update' 'Update tools and plugins'
+        tx_section '06' 'PREFERENCES' "$tx_violet"
+        tx_item 'TTYX_TERMINAL=auto' 'Auto-detect the terminal app' "$tx_violet"
+        tx_item 'TTYX_THEME=auto' 'auto, light, dark or default' "$tx_violet"
+        tx_item 'TTYX_ITERM_PROFILE=Default' 'Select iTerm2 colors by profile' "$tx_violet"
+        tx_item 'TTYX_FONT_SIZE=14' 'Remote font size (8–64 px)' "$tx_violet"
+        tx_item '~/.ttyx/config/' 'Shell, Vim and tmux settings' "$tx_violet"
+        tx_item '~/.ttyx/state/' 'Saved session snapshots' "$tx_violet"
+        tx_item 'ttyx <Tab>' 'Complete commands and session names' "$tx_violet"
+        tx_item 'NO_COLOR=1' 'Disable color in ttyx output' "$tx_violet"
+        printf '\n  %sDocs  /  https://ttyd.ink/docs%s\n\n' "$tx_muted" "$tx_reset"
+    else
+        printf '\n  %sttyx -hh%s  %sMore commands and settings%s\n\n' "$tx_bold" "$tx_reset" "$tx_muted" "$tx_reset"
+    fi
+}
+
+if [[ "${1:-}" == --terminal ]]; then
+    [[ -n "${2:-}" ]] || { echo "Missing terminal name. See ttyx terminals." >&2; exit 2; }
+    export TTYX_TERMINAL="$2"
+    shift 2
+fi
+
+if [[ $# -eq 0 ]]; then
+    exec env CC_TERM_NAME="ttyx" CC_TERM_PWD="$PWD" "$CORE_BIN"
+fi
+
+case "$1" in
+    terminals)
+        shift
+        tool="$SCRIPT_DIR/ttyx_terminal.py"
+        [[ -f "$tool" ]] || tool="$CC_HOME/bin/ttyx_terminal.py"
+        [[ -x "$CC_PYTHON" ]] || CC_PYTHON=python3
+        exec "$CC_PYTHON" "$tool" list "$@"
+        ;;
+    plan|upgrade|billing|login|logout|whoami|devices)
+        tool="$SCRIPT_DIR/ttyx_plan.py"
+        [[ -f "$tool" ]] || tool="$CC_HOME/bin/ttyx_plan.py"
+        [[ -x "$CC_PYTHON" ]] || CC_PYTHON=python3
+        exec "$CC_PYTHON" "$tool" "$@"
+        ;;
+    token|tokens|--tokens)
+        shift
+        reporter="$SCRIPT_DIR/cc-tokens.py"
+        [[ -f "$reporter" ]] || reporter="$CC_HOME/bin/cc-tokens.py"
+        [[ -x "$CC_PYTHON" ]] || CC_PYTHON=python3
+        exec "$CC_PYTHON" "$reporter" "$@"
+        ;;
+    -h|--help)
+        usage
+        ;;
+    -hh)
+        usage full
+        ;;
+    -ls)
+        shift
+        exec env CC_TERM_NAME="ttyx" "$CORE_BIN" ls "$@"
+        ;;
+    -new)
+        shift
+        if [[ $# -lt 1 ]]; then
+            echo "Missing session name"
+            usage
+            exit 1
+        fi
+        session_name="$1"
+        shift
+        exec env CC_TERM_NAME="ttyx" CC_TERM_PWD="$PWD" "$CORE_BIN" "$session_name" "$@"
+        ;;
+    -delete)
+        shift
+        if [[ $# -lt 1 ]]; then
+            echo "Missing session name"
+            usage
+            exit 1
+        fi
+        exec env CC_TERM_NAME="ttyx" "$CORE_BIN" delete "$1"
+        ;;
+    --update)
+        exec env CC_TERM_NAME="ttyx" "$CORE_BIN" update
+        ;;
+    -p|-provider|provider|plugins|plugin)
+        echo "Unsupported command. See ttyx -h." >&2
+        exit 2
+        ;;
+    *)
+        if [[ "$1" == -* ]]; then
+            exec env CC_TERM_NAME="ttyx" CC_TERM_PWD="$PWD" "$CORE_BIN" "$@"
+        fi
+        session_name="$1"
+        shift
+        exec env CC_TERM_NAME="ttyx" CC_TERM_PWD="$PWD" "$CORE_BIN" "$session_name" "$@"
+        ;;
+esac
