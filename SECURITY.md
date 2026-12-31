@@ -39,6 +39,6 @@ Session routes live in memory. Tunnel clients re-register after a restart. Group
 
 ## Subscription data
 
-The CLI saves a revocable, device-specific session in `~/.ttyx/run/account.json` with owner-only permissions. Signing out or revoking a device ends billing access. Stop remote mappings separately. Anyone with an interactive terminal can act as the local user and may read their files.
+The CLI saves a revocable, device-specific session in `~/.ttyx/run/account.json` with owner-only permissions. Signing out or revoking a device ends billing access. Disable remote access separately. Anyone with an interactive terminal can act as the local user and may read their files.
 
 The relay stores account identifiers, passkey public keys, device names, session token hashes, Stripe customer references, event IDs and entitlement dates in SQLite. Stripe secrets are loaded only on the relay. The CLI opens Stripe in the local browser and never handles card data. See [operator setup](deploy/STRIPE.md).

@@ -5,7 +5,7 @@ import sys
 
 root = Path(__file__).resolve().parent.parent
 paths = subprocess.check_output(
-    ["git", "ls-files", "--", "bin", "config", "install.sh"],
+    ["git", "ls-files", "--", "bin", "config", "install.sh", "LICENSE"],
     cwd=root, text=True
 ).splitlines()
 paths = sorted(set([p for p in paths if (root / p).is_file()] + ["config/homepage/login.html", "config/completion.sh", "bin/ttyx_auth.py", "bin/ttyx-ui.sh", "bin/ttyx_ui.py", "bin/ttyx_terminal.py", "bin/ttyx_plan.py", "bin/ttyx_billing.py", "bin/cc-theme.py", "bin/cc-tokens.py", "bin/ttyx"]))

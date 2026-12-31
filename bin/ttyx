@@ -16,7 +16,7 @@ usage() {
     tx_section '01' 'EVERYDAY'
     tx_item 'ttyx [name] [-r]' 'Open or resume a session. Add -r for remote access'
     tx_item 'ttyx -ls' 'List active sessions'
-    tx_item 'ttyx -delete <name>' 'End a session and its mapping'
+    tx_item 'ttyx -delete <name>' 'End a session and its remote access'
     tx_section '02' 'REMOTE ACCESS' "$tx_violet"
     tx_item 'ttyx -r' 'Show session links and user links' "$tx_violet"
     tx_item 'ttyx work -r' 'Enable remote access for work' "$tx_violet"
@@ -24,12 +24,12 @@ usage() {
         tx_item 'ttyx -server -stop' 'Stop all remote access' "$tx_violet"
         tx_item 'ttyx -server' 'Start a local relay on port 9999' "$tx_violet"
         tx_item '-u USER -p PASS' 'Protect remote access' "$tx_violet"
-        tx_item '-s' 'Skip this session in bulk mapping' "$tx_violet"
+        tx_item '-s' 'Exclude this session from bulk remote access' "$tx_violet"
     fi
-    printf '  %sOutside tmux, ttyx -r maps all non-private sessions.%s\n' "$tx_muted" "$tx_reset"
+    printf '  %sOutside tmux, ttyx -r enables remote access for all non-private sessions.%s\n' "$tx_muted" "$tx_reset"
     tx_section '03' 'PLAN & BILLING' "$tx_pink"
     tx_item 'ttyx login' 'Sign in through your browser' "$tx_pink"
-    tx_item 'ttyx plan' 'Check your account, plan and session limit' "$tx_pink"
+    tx_item 'ttyx plan' 'Show local sessions and remote access limits' "$tx_pink"
     tx_item 'ttyx upgrade' 'Subscribe to Pro · CNY 9.90/mo' "$tx_pink"
     tx_item 'ttyx billing' 'Invoices, payment method, cancel' "$tx_pink"
     if [[ "${1:-}" == full ]]; then

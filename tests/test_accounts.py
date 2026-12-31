@@ -177,5 +177,5 @@ class AccountCliTest(unittest.TestCase):
              redirect_stdout(io.StringIO()) as output:
             cli.main("plan")
             self.assertIn("Not signed in",output.getvalue())
-            self.assertIn("Free",output.getvalue())
+            self.assertIn("ttyx Free · Local sessions 0/99 · Remote access 0/5", output.getvalue())
             relay.assert_not_called()

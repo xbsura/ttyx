@@ -1,3 +1,5 @@
+from contextlib import redirect_stdout
+import io
 import hashlib
 import hmac
 import json
@@ -81,6 +83,7 @@ class PlansTest(unittest.TestCase):
         with self.assertRaises(billing.BillingError) as ctx:
             reg(dict(self.args,name="5",plan="Pro",limit=99))
         self.assertEqual(ctx.exception.status,429)
+        self.assertIn("Remote access limit reached (5 sessions)", str(ctx.exception))
         reg(dict(self.args,agg_key="other",agg_secret="another",name="0"))
         self.pay()
         for i in range(5,99):
@@ -88,6 +91,7 @@ class PlansTest(unittest.TestCase):
         with self.assertRaises(billing.BillingError) as ctx:
             reg(dict(self.args,name="100th"))
         self.assertEqual(ctx.exception.status,429)
+        self.assertIn("Remote access limit reached (99 sessions)", str(ctx.exception))
         self.assertEqual(len(self.server._mapping_names(self.owner)),99)
         self.assertEqual(len(self.server._mapping_names("other")),1)
         self.assertEqual(billing.Billing(self.root).plan(self.owner)["limit"],99)
@@ -144,13 +148,22 @@ class PlansTest(unittest.TestCase):
             self.assertEqual(ctx.exception.status,503)
 
     def test_local_limit_and_reattach(self):
-        names = {str(i) for i in range(5)}
-        with patch.object(client,"plan",return_value={"plan":"Free"}) as plan:
-            client.allow_new(names,"2")
-            plan.assert_not_called()
-            with self.assertRaises(RuntimeError):
-                client.allow_new(names,"6")
-        with patch.object(client,"plan",return_value={"plan":"Pro"}):
-            client.allow_new(names,"6")
-            with self.assertRaises(RuntimeError):
-                client.allow_new({str(i) for i in range(99)},"100")
+        with patch.object(client, "plan", side_effect=AssertionError("local sessions must work offline")):
+            for count in (0, 5, 98):
+                client.allow_new({str(i) for i in range(count)}, "new")
+            full = {str(i) for i in range(99)}
+            client.allow_new(full, "2")
+            with self.assertRaisesRegex(RuntimeError, "Local session limit reached .*99"):
+                client.allow_new(full, "new")
+
+    def test_local_and_remote_usage_are_independent(self):
+        for name, remote, limit, expected in [
+            ("Free", 5, 5, "5/5"), ("Free", None, 5, "offline"), ("Pro", 12, 99, "12/99")
+        ]:
+            with self.subTest(name=name, remote=remote):
+                data = dict(plan=name, mapped=remote, limit=limit, signed_in=True, display="test")
+                with patch.object(client, "plan", return_value=data), \
+                     patch.object(client, "local_names", return_value=set(range(8))), \
+                     redirect_stdout(io.StringIO()) as output:
+                    client.main("plan")
+                self.assertIn(f"ttyx {name} · Local sessions 8/99 · Remote access {expected}", output.getvalue())

@@ -876,7 +876,7 @@ echo ""
         account, mapped = self._usage(owner)
         limit = self.billing.plan(account)["limit"]
         if name not in names and mapped >= limit:
-            raise BillingError(429, f"Session limit reached ({limit}). Close a session or run ttyx plan.")
+            raise BillingError(429, f"Remote access limit reached ({limit} sessions). Run ttyx plan to check usage.")
         for table in (ttyd_sessions, tmate_sessions):
             for old, info in list(table.items()):
                 if info["agg_key"] == owner and info["name"] == name:

@@ -36,7 +36,7 @@ ttyx demo -r
 
 Use a fresh session name. Open the printed session URL and type `pwd` to check the shell. Open the aggregate URL to see the session list. A browser outside the allowlist should receive HTTP 403. Do not paste either URL into a public issue.
 
-To switch new mappings back to [ttyd.ink](https://ttyd.ink/), run `unset CC_PROXY_HOST CC_PROXY_PORT`. This leaves existing tunnels running. To close only the demo session and its mapping, run `ttyx -delete demo` on the Mac. `ttyx -server -stop` stops **all** remote mappings on that Mac.
+To switch new remote sessions back to [ttyd.ink](https://ttyd.ink/), run `unset CC_PROXY_HOST CC_PROXY_PORT`. This leaves existing tunnels running. To close only the demo session and disable its remote access, run `ttyx -delete demo` on the Mac. `ttyx -server -stop` stops remote access for **all** sessions on that Mac.
 
 ## Operations
 

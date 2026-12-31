@@ -117,6 +117,7 @@ class SetupExperienceTest(unittest.TestCase):
             for _ in range(2):
                 output=subprocess.check_output(["/bin/bash","-c",script],env=env,text=True,stderr=subprocess.STDOUT)
                 self.assertIn("TTYX READY",output)
+                self.assertEqual((new/"LICENSE").read_bytes(), (self.root/"LICENSE").read_bytes())
                 self.assertFalse((home/".bash_profile").exists())
                 self.assertTrue((home/".profile").read_text().startswith("export KEEP_THIS=1\n"))
                 self.assertTrue((new/"config/completion.sh").is_file())

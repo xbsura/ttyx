@@ -47,10 +47,10 @@ Upgrading from `cc-term` keeps the old command available and migrates `~/.cc-ter
 
 [ttyd.ink](https://ttyd.ink/) hosts the relay, browser session list, [Mac installer](https://ttyd.ink/install) and [user guide](https://ttyd.ink/docs). The Mac initiates the connection, so you can reach it from another network without forwarding a port on your router. Keep the Mac awake and connected.
 
-After `ttyx work -r`, open the **session URL** to go straight to `work`, or the **aggregate URL** to switch between mapped sessions. Inside a mapped ttyx session, run `ttyx -r` to display the existing links again. Re-running `ttyx work -r` replaces the session link and disconnects its viewers. **Outside tmux, bare `ttyx -r` maps all non-private sessions.**
+After `ttyx work -r`, open the **session URL** to go straight to `work`, or the **aggregate URL** to switch between remote sessions. Inside a session with remote access enabled, run `ttyx -r` to display the existing links again. Re-running `ttyx work -r` replaces the session link and disconnects its viewers. **Outside tmux, bare `ttyx -r` enables remote access for all non-private sessions.**
 
 > [!WARNING]
-> Treat both URLs like passwords. A viewer can type commands as your local user. Keep links out of screenshots, issue reports and shared logs. [Remote access settings](https://ttyd.ink/docs#remote) cover additional password protection. Run `ttyx -server -stop` on the Mac to stop all its remote mappings without ending the local sessions.
+> Treat both URLs like passwords. A viewer can type commands as your local user. Keep links out of screenshots, issue reports and shared logs. [Remote access settings](https://ttyd.ink/docs#remote) cover additional password protection. Run `ttyx -server -stop` on the Mac to stop remote access to all its sessions without ending the local sessions.
 
 ![Browser session list with api selected and a seven-day token breakdown for Codex, Claude Code and Pi](assets/ttyx-sessions.png)
 
@@ -58,14 +58,14 @@ After `ttyx work -r`, open the **session URL** to go straight to `work`, or the 
 
 ### Hosted plans
 
-| [Plan](https://ttyd.ink/docs#plans) | Monthly price | Local sessions per Mac | Remote mappings |
+| [Plan](https://ttyd.ink/docs#plans) | Monthly price | Local sessions per Mac | Remote access |
 | --- | ---: | ---: | ---: |
-| Free | ¥0 | 5 | 5 |
-| Pro | ¥9.90 CNY | 99 | 99 |
+| Free | ¥0 | 99 | 5 sessions |
+| Pro | ¥9.90 CNY | 99 | 99 sessions |
 
-Free works without signing in. Signed-in Macs share the account’s remote mapping allowance. Opening a mapped session in another browser does not consume another slot.
+Both plans support up to **99 local sessions per Mac**, even offline. Free works without signing in. You can enable remote access for up to **5 sessions on Free** or **99 on Pro**. Signed-in Macs share the account’s remote access limit. Opening the same session in another browser uses no extra slot.
 
-- `ttyx plan` shows the signed-in account, local sessions and remote mappings.
+- `ttyx plan` shows the account and both limits. For example, `Local sessions 8/99 · Remote access 2/5` means two sessions have remote access enabled.
 - `ttyx upgrade` opens [browser sign-in](https://ttyd.ink/docs#account) if needed, then Stripe Checkout. Use the same passkey to restore Pro on another Mac.
 - `ttyx billing` opens the subscription portal for invoices, payment methods and cancellation. Signing out leaves both the subscription and existing remote links active.
 
@@ -98,7 +98,7 @@ curl -fsS https://relay.example.com/    # Expected response: ttyx relay
 CC_PROXY_HOST=relay.example.com CC_PROXY_PORT=443 ttyx work -r
 ```
 
-Open the printed session URL from an allowed browser. Verify the hostname before sharing any terminal input. The environment overrides apply to that invocation only. A new mapping without them uses ttyd.ink.
+Open the printed session URL from an allowed browser. Verify the hostname before sharing any terminal input. The environment overrides apply to that invocation only. Future remote sessions use ttyd.ink unless you supply the overrides again.
 
 See the [operator guide](deploy/README.md) for IP changes, logs, upgrades, backups and shutdown. The relay is intended for a **single trust group**. Never allow the whole internet to register sessions.
 
@@ -107,7 +107,7 @@ See the [operator guide](deploy/README.md) for IP changes, logs, upgrades, backu
 | Command | What it does |
 | --- | --- |
 | `ttyx` · `ttyx work` | Open the default session or resume a named one |
-| `ttyx -ls` · `ttyx -delete work` | List sessions or end one and remove its mapping |
+| `ttyx -ls` · `ttyx -delete work` | List sessions or end one and disable its remote access |
 | `ttyx save` · `ttyx show` · `ttyx recover` | Save, inspect or restore a window and pane layout |
 | `ttyx token` · `ttyx token --days 7` | Show today’s usage or a daily table and trend chart |
 | `ttyx token --days 7 --json` | Export exact per-agent and daily counts |
@@ -128,4 +128,8 @@ The setup includes Vim, bat (`cat`), btop (`top`), duf (`df`), tig (`gl`), lazyg
 
 ## License
 
-MIT
+Copyright © 2026 xbsura. ttyx is released under the [MIT License](LICENSE).
+
+You may use, modify, distribute, sublicense and sell copies of ttyx, including in commercial projects. Keep the copyright and permission notices in all copies or substantial portions of the software. The software is provided “as is”, without warranty. See [LICENSE](LICENSE) for the full terms and limitation of liability.
+
+You can [run your own relay](#self-host-a-relay) without a subscription. The Free and Pro plans above describe the hosted service at [ttyd.ink](https://ttyd.ink/). Third-party components retain their own licenses, including the [Space Grotesk font](config/homepage/index.html) under the SIL Open Font License 1.1.

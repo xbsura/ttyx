@@ -230,6 +230,7 @@ config_file() {
     cp "$src" "$dest"
     shasum -a 256 "$src" | awk '{print $1}' > "$record"
 }
+install -m 644 "$SCRIPT_DIR/LICENSE" "$CC_HOME/LICENSE"
 install -m 644 "$SCRIPT_DIR/config/completion.sh" "$CC_HOME/config/completion.sh"
 config_file bash_profile 33e4f98131285f6efd66b12d6b434e95afea88ed38eff3baa125ae1a67342868
 config_file tmux.conf e7b5eba687fb6db110a474b334121050587e41403a9084025171cf58ee63135e

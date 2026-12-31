@@ -15,8 +15,8 @@ from urllib.parse import urlparse
 
 HOME = Path.home() / ".ttyx"
 RUN = HOME / "run"
-FREE = 5
-PRO = 99
+LOCAL_SESSION_LIMIT = 99
+FREE_REMOTE_LIMIT = 5
 
 
 @contextmanager
@@ -102,7 +102,7 @@ def authenticated():
 
 def plan():
     pair = credentials()
-    guest = {"plan":"Free", "limit":FREE, "mapped":0, "signed_in":False}
+    guest = {"plan":"Free", "limit":FREE_REMOTE_LIMIT, "mapped":0, "signed_in":False}
     if not pair:
         return guest
     token = session_token(pair["agg_key"])
@@ -211,21 +211,15 @@ def start_billing(checkout):
         raise RuntimeError("Invalid Stripe redirect.")
     if result["billing"] == "test":
         print("Stripe test mode · use test payment details only.")
-    print("ttyx Pro · CNY 9.90/month · 99 sessions" if checkout else "Manage your subscription")
+    print("ttyx Pro · CNY 9.90/month · Remote access for 99 sessions" if checkout else "Manage your subscription")
     if subprocess.run(["open", url],check=False).returncode:
         raise RuntimeError("Could not open Stripe. Retry from this Mac.")
 
 
 def allow_new(names, name):
-    if name in names or len(names) < FREE:
-        return
-    try:
-        limit = PRO if plan()["plan"] == "Pro" else FREE
-    except (OSError, RuntimeError, ValueError, http.client.HTTPException):
-        raise RuntimeError("Unable to verify Pro. Existing sessions are unchanged. Try ttyx plan.")
-    if len(names) >= limit:
-        hint = " Run ttyx upgrade for 99." if limit == FREE else ""
-        raise RuntimeError(f"Session limit reached ({limit}). Close a session first." + hint)
+    """Local creation and recovery have the same offline limit on every plan."""
+    if name not in names and len(names) >= LOCAL_SESSION_LIMIT:
+        raise RuntimeError(f"Local session limit reached ({LOCAL_SESSION_LIMIT}). Close a session first.")
 
 
 def ensure(name, command):
@@ -281,8 +275,8 @@ def main(action, *args):
         data = plan()
         local = len(local_names())
         print("Signed in as " + data["display"] if data.get("signed_in") else "Not signed in · Run ttyx login")
-        mapped = "offline" if data["mapped"] is None else f"{data['mapped']} mapped"
-        print(f"ttyx {data['plan']} · {local}/{data['limit']} sessions · {mapped}")
+        remote = "offline" if data["mapped"] is None else f"{data['mapped']}/{data['limit']}"
+        print(f"ttyx {data['plan']} · Local sessions {local}/{LOCAL_SESSION_LIMIT} · Remote access {remote}")
         if data.get("billing") == "off":
             print("Stripe checkout is not enabled yet.")
         elif data.get("billing") == "test":

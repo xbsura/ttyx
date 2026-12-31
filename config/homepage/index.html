@@ -65,10 +65,13 @@ h1{font-size:clamp(54px,15vw,90px);margin:20px 0}.intro p,p{font-size:16px}.eyeb
 .plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:36px 0 22px}
 .plans .panel{padding:clamp(22px,3vw,42px);position:relative}
 .plans .pro{background:linear-gradient(130deg,#11322f 0,#0e1722 47%,#181328);border-color:#448778}
-.plans .tag{color:#ebe9ff}.plans .pro .tag,.plans .pro strong{color:var(--mint)}
+.plans .tag{color:#ebe9ff}.plans .pro .tag,.plans .pro dd:last-child{color:var(--mint)}
 .plans h3{font-weight:600;font-size:clamp(38px,4vw,62px);letter-spacing:-.065em;margin:14px 0}
 .plans h3 small{font:13px var(--mono);color:var(--muted);letter-spacing:0}
-.plans strong{font-size:22px;letter-spacing:-.03em}
+.plans dl{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:12px 8px;margin:22px 0 16px;padding-block:18px;border-block:1px solid #ffffff24}
+.plans dt{color:#dfdced}.plans dd{margin:0;text-align:right;font:600 17px var(--mono);white-space:nowrap}
+@media(max-width:440px),(min-width:761px) and (max-width:860px){.plans dt,.plans dd{font-size:14px}}
+@media(max-width:350px){.plans dl{column-gap:4px}.plans dt,.plans dd{font-size:13px}}
 .plans .copy{margin-top:26px}#upgrade-box{display:none}.plans p{font-size:15px;min-height:3.3em;margin-top:7px}
 #pricing>p{max-width:730px}#pricing .micro{line-height:1.9}
 #checkout-note:not(:empty){font:14px/1.6 var(--mono);color:var(--mint);margin-top:20px}
@@ -117,10 +120,10 @@ h1{font-size:clamp(54px,15vw,90px);margin:20px 0}.intro p,p{font-size:16px}.eyeb
 <option value="kitty">kitty</option>
 <option value="alacritty">Alacritty</option>
 </select><div class="tag">Choose a command</div><div class="options" id="tools"></div>
-<label><input type="checkbox" id="map" checked> Map to browser</label>
+<label><input type="checkbox" id="map" checked> Enable remote access</label>
 <div class="copy"><code id="cmd">ttyx work -r -- codex</code><button aria-label="Copy session command"></button></div>
 <p id="hint"></p><div class="tag">Already running in ttyx?</div>
-<div class="copy"><code>ttyx work -r</code><button aria-label="Copy mapping command"></button></div>
+<div class="copy"><code>ttyx work -r</code><button aria-label="Copy remote access command"></button></div>
 <p>Keep the link secret. Anyone with access can type in your terminal.</p></div></section>
 <section class="wrap row" id="usage"><div class="panel"><div class="tag">Sample usage &nbsp; / &nbsp; 7 days</div>
 <div class="chart" aria-label="Illustrative token usage over seven days"><i style="height:35%"></i><i style="height:65%"></i><i style="height:55%"></i><i style="height:81%"></i><i style="height:48%"></i><i style="height:93%"></i><i style="height:64%"></i></div>
@@ -129,25 +132,25 @@ h1{font-size:clamp(54px,15vw,90px);margin:20px 0}.intro p,p{font-size:16px}.eyeb
 <div class="action"><div class="copy"><code>ttyx token</code><button aria-label="Copy usage command"></button></div><a href="/docs#tokens">Details ↗</a></div></div></section>
 <section class="wrap" id="pricing">
 <div class="cap">03 &nbsp; Pricing</div>
-<h2>How many sessions<br>do you need?</h2>
-<p>Both plans include local sessions and remote access. A session on your Mac still counts as one when you open it on your phone.</p>
+<h2>Remote access<br>for 5 or 99 sessions.</h2>
+<p>Both plans include 99 local sessions per Mac. Choose how many you want to access from a browser.</p>
 <div role="status" id="checkout-note"></div>
 <div class="plans">
 <div class="panel"><div class="tag">Free</div>
 <h3>¥0 <small> / month</small></h3>
-<strong>5 active sessions</strong>
-<p>Keep up to five sessions running on this Mac. Check your usage from the terminal.</p>
+<dl><dt>Local sessions per Mac</dt><dd>99</dd><dt>Remote access</dt><dd>5 sessions</dd></dl>
+<p>Start without an account. Open the same session on your phone or laptop without using another slot.</p>
 <div class="copy"><code>ttyx plan</code><button aria-label="Copy plan command"></button></div></div>
 <div class="panel pro"><div class="tag">Pro</div>
 <h3>¥9.90 <small>CNY / month</small></h3>
-<strong>99 active sessions</strong>
-<p id="offer">Sign in once and use Pro across your Macs. Billed monthly through Stripe until canceled.</p>
+<dl><dt>Local sessions per Mac</dt><dd>99</dd><dt>Remote access</dt><dd>99 sessions</dd></dl>
+<p id="offer">Share the remote access limit across your signed-in Macs. Billed monthly through Stripe until canceled.</p>
 <div class="copy" id="upgrade-box"><code>ttyx upgrade</code><button aria-label="Copy upgrade command"></button></div></div>
 </div>
 <div class="micro">Manage or cancel with <b>ttyx billing</b> &nbsp; / &nbsp; <a href="/docs#plans">How sessions are counted ↗</a></div>
 </section>
 </main>
-<footer class="wrap"><a class="brand" href="/">ttyx</a><a href="/docs">Docs</a><a href="https://github.com/xbsura/ttyx">GitHub ↗</a></footer>
+<footer class="wrap"><a class="brand" href="/">ttyx</a><a href="/docs">Docs</a><a href="https://github.com/xbsura/ttyx/blob/main/LICENSE">MIT License</a><a href="https://github.com/xbsura/ttyx">GitHub ↗</a></footer>
 <div id="toast" role="status"></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -179,7 +182,7 @@ function update(){
   const exe=commands[chosen], remote=$('map').checked, terminal=$('terminal').value;
   const app=terminal?$('terminal').selectedOptions[0].textContent:'your terminal';
   $('cmd').textContent='ttyx '+(terminal?'--terminal '+terminal+' ':'')+'work'+(remote?' -r':'')+(exe?' -- '+exe:'');
-  $('hint').textContent=(exe?'Requires '+exe+' on your PATH. ':'')+(exe==='t3'&&remote?'Only the terminal is mapped, not the T3 web app.':remote?'Open the generated link in a browser.':'Runs locally in '+app+'.');
+  $('hint').textContent=(exe?'Requires '+exe+' on your PATH. ':'')+(exe==='t3'&&remote?'Remote access covers the terminal only. The T3 web app runs separately.':remote?'Open the generated link in a browser.':'Runs locally in '+app+'.');
   for(const link of document.querySelectorAll('[data-terminal]'))link.setAttribute('aria-current',String(link.dataset.terminal===terminal));
   for(const btn of $('tools').children)btn.setAttribute('aria-pressed',btn.textContent===chosen)
 }
